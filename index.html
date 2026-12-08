@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MainBareng</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Baloo 2',system-ui,sans-serif;background:#2a2166 radial-gradient(#ffffff12 2px,transparent 2px) 0 0/28px 28px;color:#fff;min-height:100vh;padding:20px 16px 50px}
+nav{max-width:1100px;margin:0 auto 22px;background:#fff;color:#2a2166;border-radius:22px;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 0 #0003}
+.logo{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-right:auto}.logo b{color:#ff5d8f}
+input{font:inherit;border:0;background:#efedfb;border-radius:14px;padding:6px 14px;min-width:0;flex:1 1 160px;max-width:300px}
+#tags{max-width:1100px;margin:0 auto 18px;display:flex;gap:8px;flex-wrap:wrap}
+#tags button{font:inherit;font-weight:700;border:0;border-radius:99px;padding:4px 16px;background:#ffffff1f;color:#fff;cursor:pointer}
+#tags button.sel{background:#ffd23f;color:#2a2166}
+#grid{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:16px}
+.tile{position:relative;aspect-ratio:1;border-radius:24px;overflow:hidden;background:#ffffff14;box-shadow:0 8px 0 #0004;color:#fff;text-decoration:none;transition:transform .15s}
+a.tile:hover,a.tile:focus-visible{transform:translateY(-6px) scale(1.02);outline:4px solid #ffd23f}
+.tile.big{grid-column:span 2;grid-row:span 2}
+.tile svg,.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .name{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;background:linear-gradient(transparent,#000c);font-weight:800;font-size:20px;line-height:1.1}
+.tile .name small{display:block;font-size:13px;font-weight:500;opacity:.85}
+.soon{display:flex;align-items:center;justify-content:center;text-align:center;border:3px dashed #ffffff40;box-shadow:none;background:none;font-weight:700;opacity:.55}
+#empty{max-width:1100px;margin:30px auto;text-align:center}
+</style>
+</head>
+<body>
+<nav><div class="logo">Main<b>Bareng</b></div><input id="q" type="search" placeholder="Cari game…" aria-label="Cari game"></nav>
+<div id="tags"></div>
+<main id="grid"></main>
+<p id="empty" hidden>Belum ada game yang cocok.</p>
+<script src="games.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+let tag='Semua';
+['Semua',...new Set(GAMES.flatMap(g=>g.tags))].forEach(t=>{
+  const b=document.createElement('button');b.textContent=t;b.className=t===tag?'sel':'';
+  b.onclick=()=>{tag=t;[...$('#tags').children].forEach(x=>x.classList.toggle('sel',x===b));render()};
+  $('#tags').append(b);
+});
+function render(){
+  const q=$('#q').value.toLowerCase().trim();
+  const list=GAMES.filter(g=>(tag==='Semua'||g.tags.includes(tag))&&g.title.toLowerCase().includes(q));
+  $('#grid').innerHTML=list.map(g=>`<a class="tile ${g.big?'big':''}" href="${g.file}">${g.thumb}<div class="name">${g.title}<small>${g.players} pemain · HP jadi stik</small></div></a>`).join('')
+    +(!q&&tag==='Semua'?'<div class="tile soon">Game baru<br>segera hadir</div>'.repeat(4):'');
+  $('#empty').hidden=list.length>0;
+}
+$('#q').oninput=render;render();
+</script>
+</body>
+</html>
