@@ -10,7 +10,7 @@ const ITEMS={
  sniper:{name:'Sniper',icon:'🎯',need:'opp',desc:'Tembak satu bidak lawan di luar markas, ia pulang ke markas. Tidak bisa jika lawan di zona aman (bintang atau petak warna) atau berperisai.'},
  lucky:{name:'Lucky Step',icon:'🍀',need:'own',desc:'Satu bidakmu bergerak acak dari -1 sampai +6 langkah. Kalau dapat 0, bidak diam dan giliranmu langsung lewat.'},
  shield:{name:'Force Shield',icon:'🛡️',need:'own',desc:'Lindungi satu bidakmu sampai giliranmu berikutnya: tidak bisa ditembak, dimakan, atau terkena efek item lawan.'},
- teleport:{name:'Teleporter',icon:'🌀',need:'tele',desc:'Pindahkan satu bidakmu ke petak mana pun di lintasanmu, kecuali zona aman.'},
+ teleport:{name:'Teleporter',icon:'🌀',need:'tele',desc:'Pindahkan satu bidakmu ke petak mana pun di lintasan, kecuali zona aman dan area warnamu sendiri.'},
  freeze:{name:'Time Freeze',icon:'❄️',need:'color',desc:'Bekukan satu warna lawan. Giliran dia berikutnya dilewati. Bidak berperisai tetap bebas.'},
  magnet:{name:'Magnetic Pull',icon:'🧲',need:'opp',desc:'Tarik satu bidak lawan mundur 3 langkah (paling jauh sampai petak mulainya). Aturan papan tetap berlaku di tempat mendarat.'},
  wings:{name:'Golden Wings',icon:'🪽',need:'own',desc:'Satu bidakmu melompat maju 5 langkah tanpa dadu.'},
@@ -22,6 +22,8 @@ const KEYS=Object.keys(ITEMS);
 const absOf=(c,r)=>(START[c]+r)%52;
 const relOf=(c,a)=>(a-START[c]+52)%52;
 const onTrack=r=>r>=0&&r<=50;
+/* area sendiri = seluruh lengan papan di samping markas (termasuk jalur menuju lorong finis) */
+const ownArea=r=>r<=4||r>=44;
 
 function create(opt){
   const rng=opt.rng||Math.random;
@@ -144,7 +146,7 @@ function create(opt){
       case 'lucky':case 'wings':return{own:mine(board)};
       case 'shield':return{own:mine(p=>board(p)&&!p.shield)};
       case 'teleport':{
-        const cells=[];for(let r=1;r<=50;r++)if(!SAFE.has(absOf(c,r)))cells.push(r);
+        const cells=[];for(let r=1;r<=50;r++)if(!ownArea(r)&&!SAFE.has(absOf(c,r)))cells.push(r);
         return{own:mine(p=>p.r<FINISH),cells};
       }
       case 'freeze':return{colors:opponents(c).filter(o=>!G.frozen[o])};
@@ -228,7 +230,7 @@ function create(opt){
       if(item==='freeze'||item==='mirror')return{slot,t:{color:T.colors.slice().sort((a,b)=>prog(b)-prog(a))[0]}};
       if(item==='wings'||item==='lucky')return{slot,t:{own:mineFar()}};
       if(item==='shield'){const own=T.own.filter(i=>onTrack(P(c,i).r)&&!SAFE.has(absOf(c,P(c,i).r)));if(own.length)return{slot,t:{own:own[0]}}}
-      if(item==='teleport'){const i=T.own.slice().sort((a,b)=>P(c,a).r-P(c,b).r)[0];if(P(c,i).r<35)return{slot,t:{own:i,cell:T.cells.filter(r=>r>=44).pop()}}}
+      if(item==='teleport'){const i=T.own.slice().sort((a,b)=>P(c,a).r-P(c,b).r)[0];if(P(c,i).r<30)return{slot,t:{own:i,cell:T.cells[T.cells.length-1]}}}
       if(item==='swap'){
         for(const i of T.own)for(const o of T.opp)
           if(swapOk(c,i,o)&&relOf(c,absOf(o.color,P(o.color,o.i).r))-P(c,i).r>12)return{slot,t:{own:i,opp:o}};

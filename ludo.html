@@ -617,7 +617,17 @@ function runHost(){
   /* ---------- memutar kejadian satu per satu ---------- */
   async function play(){
     const ep=epoch;busy=true;push();
-    while(G&&ep===epoch&&G.events.length){
+    while(G&&ep===epoch){
+      if(!G.events.length){
+        /* otomatis: hanya satu bidak yang bisa jalan */
+        const only=G.phase==='move'?G.legal():[];
+        if(only.length!==1)break;
+        status='Jalan otomatis';highlight={color:G.turn,i:only[0].i};
+        say(`${NAMES[G.turn]}: bidak ${only[0].i+1} jalan otomatis`,G.turn);push();
+        await wait(650);if(ep!==epoch)return;
+        G.move(G.turn,only[0].i);
+        continue;
+      }
       const e=G.events.shift();
       switch(e.type){
         case 'turn':
