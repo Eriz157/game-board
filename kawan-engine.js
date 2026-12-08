@@ -53,7 +53,7 @@ const LEVELS=[
  springs:[[26,14]]},
 
 {name:'Peti Berat',diff:6,theme:2,
- hint:'Dorong peti berdua. Awas es runcing di atas!',
+ hint:'Dorong peti bersama-sama. Awas es runcing di atas!',
  spawn:[2,14],door:[28,14],key:[25,13],
  solid:[[0,14,30,2],[16,10,4,4],[23,7,1,1],[26,7,1,1]],
  crates:[{x:6,y:14,w:2,h:1,need:2}],
@@ -103,12 +103,106 @@ const LEVELS=[
  saws:[{x:8,y:10,x2:8,y2:15,speed:150,r:18}],
  lasers:[{x:13,y:0,h:14,ch:'l'}],
  plates:[{x:11,y:14,ch:'l'},{x:15,y:14,ch:'l'},{x:22,y:10,ch:'m',latch:true}],
- crates:[{x:16,y:14,w:2,h:1,need:2}],
+ crates:[{x:17,y:14,w:2,h:1,need:2}],
  bridges:[{x:19,y:11,w:1,h:.5,ch:'m'}],
  icicles:[{x:18,y:7}],
  walkers:[{x:27,y:14,min:25,max:28,speed:110}],
  fakes:[{x:25,y:13,spawn:{x:28,y:14,min:26,max:29,speed:90,spiky:true}}]}
 ];
+
+/* ===================== LEVEL 11-30 =====================
+   Dirakit dari "ruang tantangan". Tiap ruang lebarnya 10 petak (lantai di y=14).
+   Level = ruang kiri (x=5) + ruang kanan (x=15) + tujuan (x=25).
+   d = bintang kesulitan 1-5: makin besar, makin banyak rintangan tambahan.      */
+const ROOMS={
+ gerbang:(a,x,d,c)=>{a.add('solid',[x+4,0,1,11]);a.add('gates',{x:x+4,y:11,w:1,h:3,ch:c});
+   a.add('plates',{x:x+2,y:14,ch:c},{x:x+6,y:14,ch:c});
+   if(d>=3)a.add('icicles',{x:x+8,y:6});
+   if(d>=4)a.add('saws',{x:x+5.5,y:9,x2:x+5.5,y2:13.6,speed:110,r:15})},
+ laser:(a,x,d,c)=>{a.add('lasers',{x:x+4,y:0,h:14,ch:c});a.add('plates',{x:x+2,y:14,ch:c},{x:x+6,y:14,ch:c});
+   if(d>=3)a.add('lasers',{x:x+8,y:0,h:14,on:1.1,off:1.7});
+   if(d>=5)a.add('bats',{x:x+1,y:11,x2:x+8,speed:110,amp:.8})},
+ jembatan:(a,x,d,c)=>{a.pit(x+3,5);a.add('bridges',{x:x+3,y:14,w:5,h:.5,ch:c});a.add('plates',{x:x+1,y:14,ch:c},{x:x+8,y:14,ch:c});
+   if(d>=3)a.add('bats',{x:x+3,y:12.2,x2:x+7,speed:90+d*10,amp:1});
+   if(d>=5)a.add('saws',{x:x+5.5,y:10,x2:x+5.5,y2:15,speed:130,r:16})},
+ feri:(a,x,d)=>{a.pit(x+2,6);a.add('lifts',{x:x+2,y:14,w:4,x2:x+4,y2:14,speed:70,riders:99});
+   if(d>=3)a.add('saws',{x:x+6.5,y:13.8,r:13});
+   if(d>=4)a.add('bats',{x:x+2,y:10.5,x2:x+8,speed:110,amp:.8})},
+ panjat:(a,x,d,c)=>{a.add('solid',[x+4,11,3,3]);a.add('bridges',{x:x+2,y:12,w:2,h:2,ch:c});a.add('plates',{x:x+5,y:11,ch:c,latch:true});
+   if(d>=3)a.add('chompers',{x:x+8,y:14,period:3,phase:0});
+   if(d>=4)a.add('bats',{x:x+2,y:7.5,x2:x+8,speed:100,amp:.9})},
+ peti:(a,x,d,c)=>{a.add('crates',{x:x+1,y:14,w:2,h:1,need:2});a.add('solid',[x+7,10,2,4]);
+   a.add('bridges',{x:x+4,y:11,w:1,h:.5,ch:c});a.add('plates',{x:x+8,y:10,ch:c,latch:true});
+   if(d>=3)a.add('icicles',{x:x+3,y:6});
+   if(d>=4)a.add('bats',{x:x+2,y:7.5,x2:x+6,speed:100,amp:.7})},
+ retak:(a,x,d)=>{a.pit(x+1,7);a.add('crumbles',[x+1,14,7]);
+   if(d>=3)a.add('bats',{x:x+1,y:11.8,x2:x+7,speed:80+d*12,amp:1});
+   if(d>=4)a.add('icicles',{x:x+8,y:6})},
+ loncat:(a,x,d)=>{a.pit(x+2,2);a.pit(x+6,2);
+   if(d>=2)a.add('saws',{x:x+3,y:10,x2:x+3,y2:15,speed:90+d*12,r:15});
+   if(d>=3)a.add('saws',{x:x+7,y:15,x2:x+7,y2:10,speed:80+d*12,r:15});
+   if(d>=4)a.add('walkers',{x:x+4,y:14,min:x+4,max:x+5.2,speed:50})},
+ kebun:(a,x,d)=>{a.add('chompers',{x:x+2,y:14,period:3,phase:0},{x:x+4,y:14,period:3,phase:1.4});
+   a.add('walkers',{x:x+6,y:14,min:x+5.5,max:x+8,speed:60+d*10,spiky:d>=4});
+   if(d>=5)a.add('chompers',{x:x+8.5,y:14,period:2.6,phase:.7})},
+ pegas:(a,x,d)=>{a.add('springs',[x+3,14]);a.add('solid',[x+5,10,1,4]);
+   if(d>=2)a.add('spikes',[x+4,13,1]);
+   if(d>=3)a.add('walkers',{x:x+7,y:14,min:x+6.5,max:x+8.5,speed:70,spiky:d>=4});
+   if(d>=5)a.add('saws',{x:x+3,y:7,x2:x+8,y2:7,speed:150,r:17})},
+ ban:(a,x,d)=>{a.add('belts',{x:x+1,y:14,w:8,speed:-(80+d*18)});
+   a.add('saws',{x:x+4,y:13.75,r:13});
+   if(d>=3)a.add('saws',{x:x+7,y:13.75,r:13});
+   if(d>=4)a.add('bats',{x:x+1,y:10.8,x2:x+8,speed:120,amp:.8})},
+ kembar:(a,x,d,c)=>{a.add('solid',[x+8,0,1,11]);a.add('gates',{x:x+8,y:11,w:1,h:3,ch:c});
+   a.add('plates',{x:x+1,y:14,ch:c,latch:true,each:true},{x:x+7,y:14,ch:c,latch:true,each:true});
+   if(d>=2)a.add('walkers',{x:x+4,y:14,min:x+3,max:x+5,speed:60+d*10});
+   if(d>=4)a.add('chompers',{x:x+3,y:14,period:2.8,phase:0},{x:x+5,y:14,period:2.8,phase:1.4})},
+ lift:(a,x,d,c)=>{const q=c+'n';a.add('solid',[x+5,9,3,5]);a.add('lifts',{x:x+2,y:14,w:3,x2:x+2,y2:9,speed:130,ch:c});
+   a.add('plates',{x:x,y:14,ch:c},{x:x+6,y:9,ch:q,latch:true});
+   a.add('bridges',{x:x+1,y:12,w:1,h:.5,ch:q},{x:x+3,y:10.5,w:1,h:.5,ch:q});
+   if(d>=3)a.add('bats',{x:x+2,y:6.5,x2:x+8,speed:100,amp:.8});
+   if(d>=4)a.add('walkers',{x:x+8,y:14,min:x+8,max:x+9,speed:50,spiky:true})}
+};
+const GOALS={
+ lantai:(a,d)=>{a.key=[27,13];a.add('walkers',{x:27,y:14,min:25.5,max:28,speed:50+d*14,spiky:d>=4})},
+ tumpuk:(a,d)=>{a.key=[26,10];a.add('solid',[26,11,2,.5]);if(d>=3)a.add('walkers',{x:27,y:14,min:26.5,max:28,speed:60,spiky:d>=4})},
+ lontar:(a,d)=>{a.key=[27,9];a.add('springs',[26,14]);if(d>=4)a.add('bats',{x:24,y:7,x2:28,speed:100,amp:.7})},
+ tipu:(a,d)=>{a.key=[26,10];a.add('solid',[26,11,2,.5]);
+   a.add('fakes',{x:27,y:13,spawn:{x:25,y:14,min:24.5,max:28,speed:60+d*12,spiky:d>=4}})}
+};
+/* [nama, bintang, tema, ruang kiri, ruang kanan, tujuan, petunjuk] */
+const EXTRA=[
+ ['Jembatan Sahabat',2,0,'jembatan','loncat','lantai','Tahan jembatan untuk temanmu, lalu gantian.'],
+ ['Lompat Pegas',1,2,'pegas','kebun','lontar','Pegas melontarkanmu. Tahan arah saat di udara!'],
+ ['Ban Berjalan',2,1,'ban','gerbang','lantai','Lantainya melawan arah. Lompati gergaji!'],
+ ['Dua Injakan',2,2,'kembar','panjat','lantai','Dua tombol harus diinjak bersamaan.'],
+ ['Lift Gantung',3,3,'lift','retak','lantai','Satu menahan tombol, yang lain naik lift.'],
+ ['Penyeberangan',3,1,'feri','kebun','tumpuk','Naik feri bersama-sama.'],
+ ['Gudang Peti',2,0,'peti','loncat','lantai','Peti jadi pijakan pertama.'],
+ ['Lorong Laser',3,3,'laser','ban','tipu','Matikan laser untuk temanmu. Awas kunci palsu.'],
+ ['Tanah Rapuh',4,3,'retak','jembatan','tumpuk','Menyeberang satu per satu.'],
+ ['Taman Berbahaya',3,2,'kebun','pegas','tipu','Tunggu tanaman bersembunyi.'],
+ ['Pabrik Gergaji',4,4,'ban','loncat','lantai','Sabar, lalu lompat tepat waktu.'],
+ ['Menara Kembar',3,1,'panjat','lift','lontar','Dua dinding, dua cara naik.'],
+ ['Sinar Ganda',4,4,'laser','gerbang','tumpuk','Bergantian dua kali. Jangan terburu-buru.'],
+ ['Pelabuhan Lava',4,1,'feri','jembatan','lontar','Lava di mana-mana. Tetap kompak.'],
+ ['Gua Es',4,3,'peti','gerbang','tipu','Pancing es jatuh dulu, baru lewat.'],
+ ['Rimba Pemangsa',5,2,'kebun','retak','tipu','Semua yang bergerak berbahaya.'],
+ ['Roda Maut',5,4,'loncat','ban','lontar','Level ketangkasan. Satu per satu.'],
+ ['Benteng Berlapis',4,4,'kembar','peti','tumpuk','Kerahkan semua tangan.'],
+ ['Istana Laser',5,4,'lift','laser','tipu','Perhatikan irama lasernya.'],
+ ['Gerbang Legenda',5,4,'jembatan','pegas','tumpuk','Ujian terakhir para sahabat!']
+];
+LEVELS.forEach(l=>l.stars=Math.ceil(l.diff/2));
+EXTRA.forEach(([name,d,theme,left,right,goal,hint])=>{
+  const L={name,stars:d,theme,hint,rooms:[left,right],goal,spawn:[1,14],door:[29,14]},pits=[];
+  const a={add:(k,...v)=>(L[k]=L[k]||[]).push(...v),pit:(x,w)=>pits.push([x,w])};
+  ROOMS[left](a,5,d,'r1');ROOMS[right](a,15,d,'r2');GOALS[goal](a,d);L.key=a.key;
+  let from=0;
+  for(const [x,w] of pits.sort((p,q)=>p[0]-q[0])){a.add('solid',[from,14,x-from,2]);a.add('lava',[x,15,w,1]);from=x+w}
+  a.add('solid',[from,14,30-from,2]);
+  LEVELS.push(L);
+});
 
 const hit=(a,b)=>a.x<b.x+b.w-.01&&a.x+a.w>b.x+.01&&a.y<b.y+b.h-.01&&a.y+a.h>b.y+.01;
 const rect=(x,y,w,h)=>({x:x*T,y:y*T,w:w*T,h:h*T});
@@ -117,27 +211,35 @@ function create(index,count,opt){
   const L=LEVELS[index], god=!!(opt&&opt.god);
   const G={index,L,count,time:0,status:'play',events:[],deadT:0};
   const emit=(type,x,y,i)=>G.events.push({type,x,y,i});
+  /* PENYEIMBANG 2-4 PEMAIN:
+     makin banyak pemain, makin banyak yang harus kompak (tombol, peti, feri),
+     tetapi rintangan sedikit lebih longgar karena peluang ada yang celaka lebih besar. */
+  const hold=Math.max(1,Math.floor(count/2));          // orang per tombol tahan: 1, 1, 2
+  const pace=count>=4?.82:count===3?.9:1;              // kecepatan musuh dan gergaji
+  const grace=count>=4?.3:count===3?.15:0;             // tambahan waktu aman (detik)
+  G.balance={hold,pace,grace};
 
   G.players=Array.from({length:count},(_,i)=>({kind:'p',i,w:PW,h:PH,
     x:L.spawn[0]*T+(L.spawn[0]>15?-i:i)*40,y:L.spawn[1]*T-PH,vx:0,vy:0,ground:null,coyote:0,buffer:0,jn:null,face:L.spawn[0]>15?-1:1,carry:0,done:false,dead:false,squash:0,walk:0}));
   const solids=(L.solid||[]).map(r=>rect(...r));
   G.gates=(L.gates||[]).map(g=>({...rect(g.x,g.y,g.w,g.h),ch:g.ch,on:true}));
   G.bridges=(L.bridges||[]).map(g=>({...rect(g.x,g.y,g.w,g.h),ch:g.ch,on:false}));
-  G.plates=(L.plates||[]).map(p=>({x:p.x*T+4,y:p.y*T,w:T-8,ch:p.ch,latch:!!p.latch,each:!!p.each,need:p.need||1,n:0,down:false}));
+  G.plates=(L.plates||[]).map(p=>({x:p.x*T+4,y:p.y*T,w:T-8,ch:p.ch,latch:!!p.latch,each:!!p.each,need:p.latch&&!p.each?1:hold,n:0,down:false}));
   G.channels={};
-  G.lifts=(L.lifts||[]).map(l=>({kind:'lift',x:l.x*T,y:l.y*T,w:l.w*T,h:18,ax:l.x*T,ay:l.y*T,bx:l.x2*T,by:l.y2*T,speed:l.speed,riders:l.riders,go:false,vx:0,count:0,need:0,empty:0}));
-  G.crates=(L.crates||[]).map(c=>({kind:'crate',x:c.x*T,y:(c.y-c.h)*T,w:c.w*T,h:c.h*T,vy:0,need:Math.min(c.need,count),n:0}));
+  G.lifts=(L.lifts||[]).map(l=>({kind:'lift',x:l.x*T,y:l.y*T,w:l.w*T,h:18,ax:l.x*T,ay:l.y*T,bx:l.x2*T,by:l.y2*T,speed:l.speed,riders:l.riders,ch:l.ch,go:false,vx:0,count:0,need:0,empty:0}));
+  G.crates=(L.crates||[]).map(c=>({kind:'crate',x:c.x*T,y:(c.y-c.h)*T,w:c.w*T,h:c.h*T,vy:0,need:count,n:0}));
+  G.belts=(L.belts||[]).map(b=>({x:b.x*T,y:b.y*T,w:b.w*T,speed:b.speed*pace}));
   G.crumbles=[];(L.crumbles||[]).forEach(([x,y,n])=>{for(let k=0;k<n;k++)G.crumbles.push({x:(x+k)*T,y:y*T,w:T,h:T*.5,on:true,t:0})});
   G.springs=(L.springs||[]).map(([x,y])=>({x:x*T,y:y*T,w:T,t:0}));
   G.spikes=(L.spikes||[]).map(([x,y,n])=>({x:x*T,y:y*T+T*.5,w:n*T,h:T*.5}));
   G.lava=(L.lava||[]).map(r=>rect(...r));
-  G.saws=(L.saws||[]).map(s=>({ax:s.x*T,ay:s.y*T,bx:(s.x2??s.x)*T,by:(s.y2??s.y)*T,r:s.r,speed:s.speed||0,x:s.x*T,y:s.y*T,t:0}));
-  const walker=w=>({x:w.x*T,y:w.y*T-28,w:36,h:28,min:w.min*T,max:w.max*T,speed:w.speed,dir:1,spiky:!!w.spiky,alive:true,gone:0});
+  G.saws=(L.saws||[]).map(s=>({ax:s.x*T,ay:s.y*T,bx:(s.x2??s.x)*T,by:(s.y2??s.y)*T,r:s.r,speed:(s.speed||0)*pace,x:s.x*T,y:s.y*T,t:0}));
+  const walker=w=>({x:w.x*T,y:w.y*T-28,w:36,h:28,min:w.min*T,max:w.max*T,speed:w.speed*pace,dir:1,spiky:!!w.spiky,alive:true,gone:0});
   G.walkers=(L.walkers||[]).map(walker);
-  G.bats=(L.bats||[]).map(b=>({x:b.x*T,y:b.y*T,w:34,h:24,ax:b.x*T,bx:b.x2*T,by:b.y*T,speed:b.speed,amp:b.amp*T,dir:1}));
-  G.chompers=(L.chompers||[]).map(c=>({cx:(c.x+.5)*T,y:c.y*T,period:c.period,phase:c.phase,up:0}));
+  G.bats=(L.bats||[]).map(b=>({x:b.x*T,y:b.y*T,w:34,h:24,ax:b.x*T,bx:b.x2*T,by:b.y*T,speed:b.speed*pace,amp:b.amp*T,dir:1}));
+  G.chompers=(L.chompers||[]).map(c=>({cx:(c.x+.5)*T,y:c.y*T,period:c.period+grace,phase:c.phase,up:0}));
   G.icicles=(L.icicles||[]).map(c=>({x:c.x*T+10,y:c.y*T,hy:c.y*T,w:28,h:40,state:'idle',t:0,vy:0}));
-  G.lasers=(L.lasers||[]).map(l=>({x:l.x*T+T*.4,y:l.y*T,w:T*.2,h:l.h*T,ch:l.ch,on:l.on,off:l.off,active:true,warn:false}));
+  G.lasers=(L.lasers||[]).map(l=>({x:l.x*T+T*.4,y:l.y*T,w:T*.2,h:l.h*T,ch:l.ch,on:l.on,off:l.off&&l.off+grace,active:true,warn:false}));
   G.fakes=(L.fakes||[]).map(f=>({x:f.x*T+8,y:f.y*T+8,w:32,h:32,spawn:f.spawn,on:true}));
   G.key={x:L.key[0]*T+8,y:L.key[1]*T+8,w:32,h:32,holder:null,used:false};
   G.door={x:L.door[0]*T-6,y:L.door[1]*T-76,w:60,h:76,open:false};
@@ -217,7 +319,7 @@ function create(index,count,opt){
     const names=new Set(G.plates.map(p=>p.ch));
     for(const ch of names){
       const ps=G.plates.filter(p=>p.ch===ch);
-      const now=ps[0].each?ps.every(p=>p.n>0):ps.reduce((a,p)=>a+p.n,0)>=Math.min(ps[0].need,count);
+      const now=ps[0].each?ps.every(p=>p.n>=p.need):ps.reduce((a,p)=>a+p.n,0)>=ps[0].need;
       const was=!!G.channels[ch];
       G.channels[ch]=now||(was&&ps[0].latch);
       if(G.channels[ch]&&!was)emit('switch',ps[0].x,ps[0].y);
@@ -232,9 +334,12 @@ function create(index,count,opt){
     for(const l of G.lifts){
       const on=bodies().filter(b=>onTop(b,l)&&b.vy>=0);
       l.count=stack(on);l.need=Math.min(l.riders,count);
-      if(l.count>=l.need)l.go=true;
-      l.empty=l.count?0:l.empty+dt;
-      if(l.empty>2.5)l.go=false;
+      if(l.ch)l.go=!!G.channels[l.ch];
+      else{
+        if(l.count>=l.need)l.go=true;
+        l.empty=l.count?0:l.empty+dt;
+        if(l.empty>2.5)l.go=false;
+      }
       const tx=l.go?l.bx:l.ax, ty=l.go?l.by:l.ay;
       const d=Math.hypot(tx-l.x,ty-l.y),s=Math.min(d,l.speed*dt);
       l.vx=0;
@@ -289,6 +394,8 @@ function create(index,count,opt){
       const wasAir=!p.ground, vy=p.vy;
       const g=moveY(p,p.vy*dt);
       p.ground=g;
+      if(g)for(const b of G.belts)
+        if(Math.abs(p.y+p.h-b.y)<2&&p.x+p.w/2>b.x&&p.x+p.w/2<b.x+b.w)moveX(p,b.speed*dt);
       if(g){
         p.vy=0;p.coyote=.08;p.carry=0;
         if(wasAir&&vy>300){p.squash=.25;emit('land',p.x+p.w/2,p.y+p.h,p.i)}
@@ -305,8 +412,8 @@ function create(index,count,opt){
     for(const c of G.crumbles){
       if(c.on){
         if(c.t>0||bodies().some(b=>onTop(b,c)))c.t+=dt;
-        if(c.t>.6){c.on=false;c.t=0;emit('crumble',c.x+c.w/2,c.y)}
-      }else{c.t+=dt;if(c.t>2.4&&!bodies().some(b=>hit(b,c))){c.on=true;c.t=0}}
+        if(c.t>.6+grace){c.on=false;c.t=0;emit('crumble',c.x+c.w/2,c.y)}
+      }else{c.t+=dt;if(c.t>2.4-grace&&!bodies().some(b=>hit(b,c))){c.on=true;c.t=0}}
     }
     G.springs.forEach(s=>s.t=Math.max(0,s.t-dt));
     for(const s of G.saws){
@@ -325,12 +432,12 @@ function create(index,count,opt){
     }
     for(const c of G.chompers){
       const u=(G.time+c.phase)%c.period;
-      c.up=u<1.5?0:Math.min(1,(u-1.5)/.25,(c.period-u)/.25);
+      c.up=u<1.5+grace?0:Math.min(1,(u-1.5-grace)/.25,(c.period-u)/.25);
     }
     for(const c of G.icicles){
       c.t+=dt;
       if(c.state==='idle'&&active().some(p=>p.x+p.w>c.x-20&&p.x<c.x+c.w+20&&p.y>c.y)){c.state='shake';c.t=0}
-      else if(c.state==='shake'&&c.t>.45){c.state='fall';c.vy=0}
+      else if(c.state==='shake'&&c.t>.45+grace){c.state='fall';c.vy=0}
       else if(c.state==='fall'){
         c.vy+=1500*dt;c.y+=c.vy*dt;
         if(c.y>ROWS*T||[...solids,...G.crates].some(s=>hit(c,s))){emit('shatter',c.x+14,c.y+30);c.state='gone';c.t=0}

@@ -35,9 +35,11 @@ h1{font-size:40px;line-height:1;font-weight:800;color:#6a4cff}
 .seat canvas{margin:0 auto;opacity:.3}
 .seat.on{border-style:solid;border-color:var(--c);color:#2b2458;background:color-mix(in srgb,var(--c) 14%,#fff)}
 .seat.on canvas{opacity:1}
-#levels{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 12px}
-#levels button{background:#efedfb;color:#2b2458;border-radius:14px;padding:4px;font-weight:800;font-size:20px;line-height:1.1}
-#levels button small{display:block;font-size:11px;font-weight:700;opacity:.65}
+#levels{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:6px 0 4px}
+#picked{font-weight:800;margin-bottom:10px;color:#6a4cff}
+#levels button{background:#efedfb;color:#2b2458;border-radius:14px;padding:3px 0;font-weight:800;font-size:17px;line-height:1.1;min-width:0}
+#levels button small{display:block;font-size:8px;letter-spacing:-.5px;color:#e5a400}
+#levels button.sel small{color:#ffe15a}
 #levels button.sel{background:#6a4cff;color:#fff;box-shadow:0 5px 0 #4a30c4}
 #start{width:100%;background:#35c46b;color:#fff;border-radius:18px;padding:8px;font-size:24px;font-weight:800;box-shadow:0 6px 0 #23934d}
 #start:disabled{background:#c9c6dd;box-shadow:none;cursor:default}
@@ -84,8 +86,9 @@ h1{font-size:40px;line-height:1;font-weight:800;color:#6a4cff}
         <div>
           <b>Pemain (2 sampai 4)</b>
           <div id="seats"></div>
-          <b>Pilih level</b>
+          <b>Pilih level (tiap baris = satu dunia)</b>
           <div id="levels"></div>
+          <div id="picked"></div>
           <button id="start" disabled>Butuh 2 pemain</button>
           <p class="muted" style="margin-top:12px">Ambil 🔑 lalu bawa ke gerbang. <b>Semua</b> pemain harus masuk. Satu celaka, semua ulang.<br>
           Tanpa HP: P1 <b>← → ↑</b> · P2 <b>A D W</b> · P3 <b>F H T</b> · P4 <b>J L I</b> (tekan tombol lompat untuk bergabung)</p>
@@ -252,11 +255,12 @@ function runHost(){
     $('#start').textContent=joined().length>=2?'MULAI LEVEL '+(selected+1):'Butuh 2 pemain';
   }
   LEVELS.forEach((l,i)=>{
-    const b=document.createElement('button');b.innerHTML=(i+1)+'<small>'+l.name+'</small>';
+    const b=document.createElement('button');b.innerHTML=(i+1)+'<small>'+'★'.repeat(l.stars)+'</small>';b.title=l.name;
     b.onclick=()=>{selected=i;pickPreview();b.blur()};$('#levels').append(b);
   });
   function pickPreview(){
     [...$('#levels').children].forEach((b,i)=>b.classList.toggle('sel',i===selected));
+    const l=LEVELS[selected];$('#picked').textContent=`Dunia ${Math.floor(selected/10)+1} · ${l.name} ${'★'.repeat(l.stars)}${'☆'.repeat(5-l.stars)}`;
     preview=create(selected,2);backdrop=null;ui();
   }
 
@@ -421,7 +425,9 @@ function runHost(){
     const k=cv.width/W;
     ctx.setTransform(k,0,0,k,(Math.random()-.5)*shake*k,(Math.random()-.5)*shake*k);
     shake*=Math.pow(.003,dt);
-    const chColor={a:'#ff5d73',b:'#35c46b',d:'#35c46b',e:'#ffb13d',f:'#37c8f0',g:'#ff5d73',h:'#37c8f0',i:'#35c46b',j:'#ffb13d',k:'#37c8f0',l:'#ff5d73',m:'#35c46b'};
+    const PAL=['#ff5d73','#35c46b','#ffb13d','#37c8f0','#d77bff'];
+    const channels=[...new Set([...g.plates,...g.gates,...g.bridges].map(o=>o.ch))];
+    const chColor=new Proxy({},{get:(_,ch)=>PAL[Math.max(0,channels.indexOf(ch))%PAL.length]});
     /* gerbang keluar */
     const d=g.door;
     ctx.fillStyle='#4b2f63';rr(ctx,d.x-5,d.y-6,d.w+10,d.h+6,[34,34,0,0]);ctx.fill();
@@ -441,6 +447,10 @@ function runHost(){
       const h=p.down?4:11;
       ctx.fillStyle='#3a3456';ctx.fillRect(p.x-2,p.y-4,p.w+4,4);
       ctx.fillStyle=chColor[p.ch];rr(ctx,p.x+3,p.y-h-2,p.w-6,h,[7,7,0,0]);ctx.fill();
+      if(p.need>1){
+        ctx.font='800 15px "Baloo 2",system-ui';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#241a40';ctx.fillStyle='#fff';
+        const str=Math.min(p.n,p.need)+'/'+p.need;ctx.strokeText(str,p.x+p.w/2,p.y+20);ctx.fillText(str,p.x+p.w/2,p.y+20);
+      }
     }
     for(const c of g.crumbles){
       if(!c.on)continue;
@@ -453,7 +463,7 @@ function runHost(){
       ctx.fillStyle='#5a4310';for(let x=l.x+14;x<l.x+l.w-10;x+=26)ctx.fillRect(x,l.y+11,12,4);
       ctx.font='800 20px "Baloo 2",system-ui';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='#4b2f63';ctx.lineWidth=4;
       const str=l.go?'BERANGKAT!':`${Math.min(l.count,l.need||g.count)}/${l.need||g.count}`;
-      ctx.strokeText(str,l.x+l.w/2,l.y+42);ctx.fillText(str,l.x+l.w/2,l.y+42);
+      if(!l.ch){ctx.strokeText(str,l.x+l.w/2,l.y+42);ctx.fillText(str,l.x+l.w/2,l.y+42)}
     }
     for(const c of g.crates){
       ctx.fillStyle='#d89a52';rr(ctx,c.x,c.y,c.w,c.h,6);ctx.fill();
@@ -461,6 +471,12 @@ function runHost(){
       ctx.beginPath();ctx.moveTo(c.x+6,c.y+6);ctx.lineTo(c.x+c.w-6,c.y+c.h-6);ctx.moveTo(c.x+c.w-6,c.y+6);ctx.lineTo(c.x+6,c.y+c.h-6);ctx.stroke();
       ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(c.x+c.w/2,c.y+c.h/2,15,0,7);ctx.fill();
       ctx.fillStyle='#4b2f63';ctx.font='800 17px "Baloo 2",system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(`${c.n}/${c.need}`,c.x+c.w/2,c.y+c.h/2+1);ctx.textBaseline='alphabetic';
+    }
+    for(const b of g.belts){
+      ctx.fillStyle='#3a3f5c';rr(ctx,b.x,b.y,b.w,15,7);ctx.fill();
+      ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;
+      const dir=Math.sign(b.speed),off=((clock*b.speed)%32+32)%32;
+      for(let x=b.x+off+4;x<b.x+b.w-10;x+=32){ctx.beginPath();ctx.moveTo(x,b.y+3);ctx.lineTo(x+dir*6,b.y+7.5);ctx.lineTo(x,b.y+12);ctx.stroke()}
     }
     for(const s of g.springs){
       const top=s.y-14+(s.t>0?-10:0);
