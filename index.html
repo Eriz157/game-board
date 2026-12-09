@@ -155,7 +155,7 @@ function runLaptop(){
     $('#chips').innerHTML=r.length?r.map(chipHTML).join(''):'<div class="muted">Belum ada pemain. Scan QR di samping dengan kamera HP.</div>';
   }
   const sendRel=(p,m)=>{if(p.rel&&p.rel.open)p.rel.send(m)};
-  const screenMsg=()=>({h:'screen',game:game?{file:game.file,title:game.title}:null});
+  const screenMsg=()=>({h:'screen',game:game?{file:game.file,title:game.title,fast:!!game.fast}:null});
   const welcomeMsg=()=>({...screenMsg(),h:'welcome'});
   function broadcast(m){players.forEach(p=>{if(!p.gone)sendRel(p,m)})}
   const pushRoster=()=>{chips();broadcast({h:'roster',list:roster()})};
@@ -331,12 +331,19 @@ function runPhone(){
     if(rel&&rel.open)rel.send({h:'hello',ch:'rel',pid:prof.pid,name:prof.name,av:prof.av});
     if(fast&&fast.open)fast.send({h:'hello',ch:'fast',pid:prof.pid,name:prof.name,av:prof.av});
   }
+  /* saluran cepat (tanpa jaminan urutan) hanya dibuka untuk game yang membutuhkannya, supaya sambungan awal ringan */
+  function openFast(){
+    if(window.RELAY_URL||fast||!peer||!rel||!rel.open)return;
+    const p=peer,f=fast=p.connect(PREFIX+room,{label:'fast',serialization:'json',reliable:false});
+    f.on('open',()=>f.send({h:'hello',ch:'fast',pid:prof.pid,name:prof.name,av:prof.av}));
+    f.on('data',onMsg);f.on('close',()=>{if(fast===f)fast=null});
+  }
   function onMsg(m){
     lastHeard=performance.now();
     if(m.h==='welcome'){
-      welcomed=true;ConnUI.done();setScreen(m.game);
+      welcomed=true;ConnUI.done();setScreen(m.game);if(m.game&&m.game.fast)openFast();
       if(padWanted)toFrame({open:1});
-    }else if(m.h==='screen')setScreen(m.game);
+    }else if(m.h==='screen'){setScreen(m.game);if(m.game&&m.game.fast)openFast()}
     else if(m.h==='roster')$('#chips2').innerHTML=m.list.map(chipHTML).join('');
     else if(m.g!==undefined)toFrame({rx:1,d:m.g});
   }
@@ -371,10 +378,8 @@ function runPhone(){
     p.on('open',()=>{
       ConnUI.stage(2);
       const r=rel=p.connect(PREFIX+room,{label:'rel',serialization:'json',reliable:true});
-      const f=fast=p.connect(PREFIX+room,{label:'fast',serialization:'json',reliable:false});
       r.on('open',()=>{ConnUI.stage(3);lastHeard=performance.now();r.send({h:'hello',ch:'rel',pid:prof.pid,name:prof.name,av:prof.av})});
-      f.on('open',()=>f.send({h:'hello',ch:'fast',pid:prof.pid,name:prof.name,av:prof.av}));
-      r.on('data',onMsg);f.on('data',onMsg);
+      r.on('data',onMsg);
       r.on('close',()=>{if(p===peer)retry()});
     });
     p.on('error',e=>{ConnUI.err(e&&e.type);if(p===peer)retry()});
