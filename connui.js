@@ -15,7 +15,7 @@ const ERR={
  'webrtc':'Jaringan memblokir sambungan langsung ke laptop.',
  'browser-incompatible':'Browser ini tidak mendukung WebRTC. Coba Chrome atau Safari.'
 };
-let el=null,cur=0,t0=performance.now(),finished=false,lastErr='',tick=null;
+let began=false,times=[],el=null,cur=0,t0=performance.now(),finished=false,lastErr='',tick=null;
 function build(){
   if(el||finished)return;
   const s=document.createElement('style');
@@ -27,15 +27,14 @@ function build(){
 function render(){
   if(!el)return;
   const sec=Math.round((performance.now()-t0)/1000),slow=sec>=8;
-  el.innerHTML='<div class="spin"></div><h2>Menyambungkan ke laptop…</h2><ol>'+STEPS.map((t,i)=>`<li class="${i<cur?'ok':i===cur?'on':''}">${t}</li>`).join('')+'</ol><div class="muted">'+sec+' detik</div>'
+  el.innerHTML='<div class="spin"></div><h2>Menyambungkan ke laptop…</h2><ol>'+STEPS.map((t,i)=>`<li class="${i<cur?'ok':i===cur?'on':''}">${t}${i<cur&&times[i]!==undefined?' <small>('+times[i]+' dtk)</small>':''}</li>`).join('')+'</ol><div class="muted">'+sec+' detik</div>'
    +(lastErr?`<div class="err">${lastErr}</div>`:'')
    +(slow?'<div class="tips"><b>Masih lama? Coba ini:</b><br>• Satu Wi-Fi dengan laptop, atau matikan Wi-Fi dan pakai data seluler saja.<br>• Wi-Fi kampus atau kantor kadang memblokir. Coba hotspot dari HP lain.<br>• Matikan VPN atau penghemat data.</div><button id="cuRetry">Coba lagi</button>':'');
   const b=el.querySelector('#cuRetry');if(b)b.onclick=()=>location.reload();
 }
-ConnUI.stage=n=>{cur=Math.max(cur,n);lastErr='';render()};
+ConnUI.stage=n=>{if(!began){began=true;t0=performance.now();setTimeout(build,1200)}for(let i=cur;i<n;i++)if(times[i]===undefined)times[i]=((performance.now()-t0)/1000).toFixed(1);cur=Math.max(cur,n);lastErr='';render()};
 ConnUI.err=type=>{lastErr=ERR[type]||('Gagal tersambung'+(type?' ('+type+')':'')+'. Mencoba lagi…');render()};
 ConnUI.fail=msg=>{lastErr=msg;build();render()};
 ConnUI.done=()=>{finished=true;clearInterval(tick);if(el){el.remove();el=null}};
 /* tampilkan lebih awal bila halaman sudah lama memuat */
-setTimeout(build,1200);
 })();
