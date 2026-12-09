@@ -42,6 +42,17 @@ header .logo{font-size:26px;margin-right:auto;line-height:1}
 #bigdie .die{width:140px;height:140px;border-radius:32px;padding:18px}
 #bigdie span{margin-top:12px;font-size:30px;font-weight:800;background:#160c33dd;border-radius:99px;padding:2px 24px}
 #reveal .card{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+.slot{width:150px;height:130px;margin:10px auto;border-radius:22px;background:#241a50;border:5px solid #ffc928;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:inset 0 14px 22px #000a,inset 0 -14px 22px #000a;animation:shake .18s infinite}
+.reel{font-size:70px;line-height:1}
+.reel.tick{animation:drop .12s}
+@keyframes drop{from{transform:translateY(-60px);opacity:.2}}
+@keyframes shake{25%{transform:rotate(2.5deg)}75%{transform:rotate(-2.5deg)}}
+.bar{height:7px;border-radius:4px;background:#241a5022;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:#8b53e8;animation:fill 2s linear forwards}
+@keyframes fill{from{width:0}to{width:100%}}
+.bag{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:100%}
+.bag span{background:#ffffff22;border-radius:10px;padding:1px 6px;font-size:13px;font-weight:700;white-space:nowrap}
+#news{position:fixed;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));z-index:7;background:#fff;color:#241a50;border-radius:18px;padding:10px 14px;border:4px solid var(--n,#8b53e8);font-size:14px;line-height:1.3;pointer-events:none}
 @keyframes pop{from{transform:scale(.2) rotate(-14deg);opacity:0}}
 .card{width:min(300px,84%);border-radius:26px;background:linear-gradient(160deg,#fff,#efe7ff);color:#241a50;padding:18px 20px;text-align:center;box-shadow:0 0 0 6px #ffc928,0 20px 60px #000a}
 .card .ic{font-size:66px;line-height:1.1}
@@ -168,6 +179,7 @@ label input{width:18px;height:18px}
   <button class="go hide" id="pstart">MULAI</button>
   <div id="sheet" class="hide"><div id="panel"></div></div>
   <div id="pcard" class="hide"></div>
+  <div id="news" class="hide"></div>
 </main>
 
 <script>
@@ -439,6 +451,12 @@ function runPad(){
           if(!same)render();
         }
         else if(m.t==='card'){cards.push(m.item);buzz([30,30,60]);if(cards.length===1)showCard()}
+        else if(m.t==='news'){
+          const el=$('#news'),it=ITEMS[m.item];
+          el.style.setProperty('--n',HEX[m.color]);
+          el.innerHTML=`<b>${NAMES[m.color]} mendapat ${it.icon} ${it.name}</b><br>${it.desc}`;
+          el.classList.remove('hide');clearTimeout(el.timer);el.timer=setTimeout(()=>el.classList.add('hide'),2000);
+        }
         else if(m.t==='hit')buzz([120,60,120]);
         else if(m.t==='reject'){sent=0;if(S)render()}
       });
@@ -458,7 +476,7 @@ function runHost(){
   $('#host').classList.remove('hide');
   const seats=NAMES.map(()=>({type:null,conn:null,cid:null,seen:0,gone:false}));
   let G=null,playing=false,busy=false,epoch=0,status='',lastDice=6,botTimer=null,muted=false;
-  let vis,shield,frozen,mirror,bag,anim={},fx=[],shake=0,highlight=null,clock=0,turnShown=-1;
+  let vis,shield,frozen,mirror,held,anim={},fx=[],shake=0,highlight=null,clock=0,turnShown=-1;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
   /* ---------- suara ---------- */
@@ -528,7 +546,7 @@ function runHost(){
       el.classList.toggle('turn',playing&&turnShown===c);
       const kind=s.type==='phone'?(s.gone?'📵 terputus, dibantu bot':'📱 HP'):on?'🤖 Bot':'Kosong';
       const done=playing&&G.active[c]?vis[c].filter(r=>r===FINISH).length:0;
-      const html=`<b>${NAMES[c]}</b><div class="meta">${kind}</div>`+(playing&&G.active[c]?`<div class="row"><span>🏁 ${done}/4</span><span>🎒 ${bag[c]}</span>${frozen[c]?'<span>❄️ beku</span>':''}${mirror[c]?'<span>🪞 terkutuk</span>':''}</div>`:'');
+      const html=`<b>${NAMES[c]}</b><div class="meta">${kind}</div>`+(playing&&G.active[c]?`<div class="row"><span>🏁 ${done}/4</span><span>🎒 ${held[c].length}</span>${frozen[c]?'<span>❄️ beku</span>':''}${mirror[c]?'<span>🪞 terkutuk</span>':''}</div><div class="bag">${held[c].map(k=>`<span>${ITEMS[k].icon} ${ITEMS[k].name}</span>`).join('')}</div>`:'');
       if(el.dataset.html!==html){
         el.dataset.html=html;
         const die=el.querySelector('.die')||Object.assign(document.createElement('div'),{className:'die'});
@@ -549,11 +567,26 @@ function runHost(){
     await wait(850);box.classList.add('hide');
   }
   async function reveal(c,item,ep){
-    const el=$('#reveal');
-    el.innerHTML=cardHTML(item,`<span style="color:${DEEP[c]}">🎁 ${NAMES[c]} membuka mystery box</span>`);
-    el.classList.remove('hide');chime([660,880,1100,1320]);burst(375,375,'#ffd33d',60,420);
-    const s=seats[c];if(s.conn&&s.conn.open)s.conn.send({t:'card',item});
-    await wait(item==='golden'?1700:2200);
+    const el=$('#reveal'),who=`<span style="color:${DEEP[c]}">🎁 ${NAMES[c]}`;
+    /* 1) gacha 2 detik: ikon berputar lalu melambat */
+    el.innerHTML=`<div class="card gacha">${who} membuka mystery box…</span><div class="slot"><div class="reel">❓</div></div><div class="bar"><i></i></div></div>`;
+    el.classList.remove('hide');say(NAMES[c]+' membuka mystery box…',c);
+    const reel=el.querySelector('.reel'),began=performance.now();
+    let k=Math.random()*KEYS.length|0,gap=60;
+    while(ep===epoch&&performance.now()-began<2000-gap){
+      reel.textContent=ITEMS[KEYS[++k%KEYS.length]].icon;
+      reel.classList.remove('tick');void reel.offsetWidth;reel.classList.add('tick');
+      beep(500+(k%5)*90,.05,'square',.05);
+      await wait(gap);gap=Math.min(300,gap*1.1);
+    }
+    await wait(Math.max(0,2000-(performance.now()-began)));
+    if(ep!==epoch)return;
+    /* 2) kemampuan item tampil 2 detik untuk semua pemain */
+    el.innerHTML=cardHTML(item,`${who} mendapat</span>`,'<div class="bar"><i></i></div>');
+    say(`${NAMES[c]} mendapat ${ITEMS[item].icon} ${ITEMS[item].name}`,c);
+    chime([660,880,1100,1320]);burst(375,375,'#ffd33d',60,420);
+    seats.forEach((s,o)=>{if(s.type==='phone'&&s.conn&&s.conn.open)s.conn.send(o===c?{t:'card',item}:{t:'news',color:c,item})});
+    await wait(2000);
     if(ep===epoch)el.classList.add('hide');
   }
 
@@ -561,7 +594,7 @@ function runHost(){
   async function itemAnim(e,ep){
     const it=ITEMS[e.item],t=e.target,c=e.color;
     say(`${NAMES[c]} memakai ${it.icon} ${it.name}!`,c);floatText(`${it.icon} ${it.name}!`,375,300,HEX[c],58);
-    beep(180,.35,'sawtooth',.09,3);bag[c]--;panels();
+    beep(180,.35,'sawtooth',.09,3);const at_=held[c].indexOf(e.item);if(at_>=0)held[c].splice(at_,1);panels();
     await wait(750);if(ep!==epoch)return;
     const at=o=>posOf(o.color,o.i,vis[o.color][o.i]);
     const victim=t.opp?t.opp.color:t.color;
@@ -643,7 +676,7 @@ function runHost(){
         }
         case 'capture':{const p=posOf(e.color,e.i,vis[e.color][e.i]);shake=18;burst(p.x,p.y,HEX[e.color],46,360);floatText('KEMAKAN! 💥',p.x,p.y-20,HEX[e.by],44);beep(110,.4,'sawtooth',.2,.4);say(`${NAMES[e.by]} memakan bidak ${NAMES[e.color]}!`,e.by);const s=seats[e.color];if(s.conn&&s.conn.open)s.conn.send({t:'hit'});await wait(500);break}
         case 'blocked':{const p=posOf(e.color,e.i,vis[e.color][e.i]);ring(p.x,p.y,'#7fe9ff',.7,70);floatText('TERLINDUNG 🛡️',p.x,p.y-20,'#bff6ff',30);await wait(400);break}
-        case 'box':bag[e.color]+=e.item==='golden'?0:1;await reveal(e.color,e.item,ep);panels();break;
+        case 'box':await reveal(e.color,e.item,ep);if(ep===epoch&&e.item!=='golden')held[e.color].push(e.item);panels();break;
         case 'item':await itemAnim(e,ep);break;
         case 'lucky':await luckyAnim(e,ep);break;
         case 'finish':{const p=posOf(e.color,e.i,FINISH);burst(375,375,HEX[e.color],70,460);floatText('FINIS! 🏁',p.x,p.y-40,HEX[e.color],54);chime([523,659,784,1046]);panels();await wait(800);break}
@@ -661,7 +694,7 @@ function runHost(){
     }
     if(ep!==epoch)return;
     for(let c=0;c<4;c++){
-      bag[c]=G.inv[c].length;frozen[c]=!!G.frozen[c];
+      held[c]=G.inv[c].slice();frozen[c]=!!G.frozen[c];
       mirror[c]=!!G.mirror[c]||(G.turn===c&&!!G.cur.mirror);
     }
     busy=false;panels();push();schedule();
@@ -710,7 +743,7 @@ function runHost(){
     if(!playing)return{t:'state',playing:false,canStart:canStart(),turn:-1,winner:-1,phase:'',v:0,busy:false,dice:0,inv:[],usable:[],targets:[],legal:[],active:[],pieces:NAMES.map(()=>[0,1,2,3].map(()=>({r:-1})))};
     const mine=G.turn===c&&!busy;
     return{t:'state',playing:true,canStart:false,turn:busy&&turnShown>=0?turnShown:G.turn,phase:G.phase,dice:G.dice,lastDice,v:G.v,busy,status,
-      winner:busy?-1:G.winner,active:G.active,pieces:G.pieces,inv:busy?G.inv[c].slice(0,bag[c]):G.inv[c],
+      winner:busy?-1:G.winner,active:G.active,pieces:G.pieces,inv:busy?held[c]:G.inv[c],
       usable:G.inv[c].map(k=>mine&&G.usable(c,k)),targets:G.inv[c].map(k=>mine?G.targets(c,k):null),legal:mine?G.legal(c):[]};
   }
   function push(){seats.forEach((s,c)=>{if(s.type==='phone'&&s.conn&&s.conn.open)s.conn.send(stateFor(c))})}
@@ -725,7 +758,7 @@ function runHost(){
   $('#items').innerHTML=KEYS.map(k=>`<div title="${ITEMS[k].desc}"><b>${ITEMS[k].icon}</b>${ITEMS[k].name}</div>`).join('');
   function reset(){
     epoch++;clearTimeout(botTimer);anim={};fx=[];highlight=null;busy=false;status='';turnShown=-1;
-    vis=NAMES.map(()=>[-1,-1,-1,-1]);shield=NAMES.map(()=>[false,false,false,false]);frozen=[false,false,false,false];mirror=[false,false,false,false];bag=[0,0,0,0];
+    vis=NAMES.map(()=>[-1,-1,-1,-1]);shield=NAMES.map(()=>[false,false,false,false]);frozen=[false,false,false,false];mirror=[false,false,false,false];held=[[],[],[],[]];
     $('#winner').classList.add('hide');$('#reveal').classList.add('hide');$('#bigdie').classList.add('hide');
   }
   function start(){

@@ -10,7 +10,7 @@ const ITEMS={
  sniper:{name:'Sniper',icon:'🎯',need:'opp',desc:'Tembak satu bidak lawan di luar markas, ia pulang ke markas. Tidak bisa jika lawan di zona aman (bintang atau petak warna) atau berperisai.'},
  lucky:{name:'Lucky Step',icon:'🍀',need:'own',desc:'Satu bidakmu bergerak acak dari -1 sampai +6 langkah. Kalau dapat 0, bidak diam dan giliranmu langsung lewat.'},
  shield:{name:'Force Shield',icon:'🛡️',need:'own',desc:'Lindungi satu bidakmu sampai giliranmu berikutnya: tidak bisa ditembak, dimakan, atau terkena efek item lawan.'},
- teleport:{name:'Teleporter',icon:'🌀',need:'tele',desc:'Pindahkan satu bidakmu ke petak mana pun di lintasan, kecuali zona aman dan area warnamu sendiri.'},
+ teleport:{name:'Teleporter',icon:'🌀',need:'tele',desc:'Pindahkan satu bidakmu ke petak mana pun di lintasan, kecuali zona aman, area warnamu sendiri, dan petak yang ada bidak lawan.'},
  freeze:{name:'Time Freeze',icon:'❄️',need:'color',desc:'Bekukan satu warna lawan. Giliran dia berikutnya dilewati. Bidak berperisai tetap bebas.'},
  magnet:{name:'Magnetic Pull',icon:'🧲',need:'opp',desc:'Tarik satu bidak lawan mundur 3 langkah (paling jauh sampai petak mulainya). Aturan papan tetap berlaku di tempat mendarat.'},
  wings:{name:'Golden Wings',icon:'🪽',need:'own',desc:'Satu bidakmu melompat maju 5 langkah tanpa dadu.'},
@@ -146,7 +146,8 @@ function create(opt){
       case 'lucky':case 'wings':return{own:mine(board)};
       case 'shield':return{own:mine(p=>board(p)&&!p.shield)};
       case 'teleport':{
-        const cells=[];for(let r=1;r<=50;r++)if(!ownArea(r)&&!SAFE.has(absOf(c,r)))cells.push(r);
+        const cells=[];const taken=new Set(opponents(c).flatMap(o=>G.pieces[o].filter(q=>onTrack(q.r)).map(q=>absOf(o,q.r))));
+        for(let r=1;r<=50;r++)if(!ownArea(r)&&!SAFE.has(absOf(c,r))&&!taken.has(absOf(c,r)))cells.push(r);
         return{own:mine(p=>p.r<FINISH),cells};
       }
       case 'freeze':return{colors:opponents(c).filter(o=>!G.frozen[o])};
