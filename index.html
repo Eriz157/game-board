@@ -6,6 +6,7 @@
 <title>MainBareng</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script src="config.js"></script>
 <script src="connui.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
@@ -190,17 +191,39 @@ function runLaptop(){
   setInterval(()=>players.forEach(p=>{if(!p.gone&&now()-p.seen>15000)markGone(p)}),2000);
 
   /* jaringan */
+  function showRoom(code){
+    $('#code').textContent=code;
+    link=location.href.split(/[?#]/)[0]+'?room='+code;
+    if(location.protocol==='file:'||/^(localhost|127\.)/.test(location.hostname)){$('#netinfo').textContent='HP belum bisa scan karena dibuka dari file di laptop. Upload dulu ke GitHub Pages.';return}
+    if(window.qrcode){const q=qrcode(0,'M');q.addData(link);q.make();$('#qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+    $('#netinfo').textContent='Scan sekali dengan kamera HP, isi nama, lalu main semua game tanpa scan lagi. Satu HP untuk satu pemain.';
+  }
+  /* jalur relay WebSocket: semua pesan lewat server, tanpa sambungan langsung */
+  function startRelay(code){
+    const vconns=new Map();let ws=null,keep=null;
+    const vconn=pid=>{
+      let c=vconns.get(pid);
+      if(!c){c={pid,label:'rel',get open(){return !!ws&&ws.readyState===1},send(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify({to:pid,m}))}};vconns.set(pid,c)}
+      return c;
+    };
+    function open(){
+      ws=new WebSocket(`${window.RELAY_URL}/ws?room=${code}&role=host`);
+      ws.onopen=()=>{showRoom(code);clearInterval(keep);keep=setInterval(()=>{if(ws.readyState===1)ws.send('{"ping":1}')},25000)};
+      ws.onmessage=e=>{
+        let o;try{o=JSON.parse(e.data)}catch(x){return}
+        if(o.from!==undefined)onData(vconn(String(o.from)),o.m);
+        else if(o.left!==undefined){const c=vconns.get(String(o.left));if(c){vconns.delete(c.pid);onClose(c)}}
+      };
+      ws.onclose=()=>{clearInterval(keep);$('#netinfo').textContent='Menyambung ulang ke server…';setTimeout(open,2000)};
+    }
+    open();
+  }
   function startNet(){
-    if(!window.Peer){$('#netinfo').textContent='Koneksi HP gagal dimuat. Cek internet.';return}
     const code=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('');
+    if(window.RELAY_URL){startRelay(code);return}
+    if(!window.Peer){$('#netinfo').textContent='Koneksi HP gagal dimuat. Cek internet.';return}
     const peer=new Peer(PREFIX+code,peerOpts);
-    peer.on('open',()=>{
-      $('#code').textContent=code;
-      link=location.href.split(/[?#]/)[0]+'?room='+code;
-      if(location.protocol==='file:'||/^(localhost|127\.)/.test(location.hostname)){$('#netinfo').textContent='HP belum bisa scan karena dibuka dari file di laptop. Upload dulu ke GitHub Pages.';return}
-      if(window.qrcode){const q=qrcode(0,'M');q.addData(link);q.make();$('#qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
-      $('#netinfo').textContent='Scan sekali dengan kamera HP, isi nama, lalu main semua game tanpa scan lagi. Satu HP untuk satu pemain.';
-    });
+    peer.on('open',()=>showRoom(code));
     peer.on('connection',conn=>{conn.on('data',m=>onData(conn,m));conn.on('close',()=>onClose(conn))});
     peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
     peer.on('error',e=>{if(!link)$('#netinfo').textContent='Koneksi gagal ('+e.type+'). Muat ulang halaman.'});
@@ -322,7 +345,25 @@ function runPhone(){
     if(padWanted){padWanted=false;toFrame({closed:1})}
     clearTimeout(timer);timer=setTimeout(connect,1500);
   }
+  let curWs=null;
+  function connectRelay(){
+    if(curWs){const o=curWs;curWs=null;try{o.close()}catch(e){}}
+    rel=fast=null;ConnUI.stage(1);
+    const ws=curWs=new WebSocket(`${window.RELAY_URL}/ws?room=${room}&role=phone&pid=${encodeURIComponent(prof.pid)}`);
+    const link={get open(){return ws.readyState===1},send(m){if(ws.readyState===1)ws.send(JSON.stringify(m))}};
+    lastHeard=performance.now();
+    ws.onopen=()=>{ConnUI.stage(3);rel=link;fast=null;lastHeard=performance.now();link.send({h:'hello',ch:'rel',pid:prof.pid,name:prof.name,av:prof.av})};
+    ws.onmessage=e=>{
+      let o;try{o=JSON.parse(e.data)}catch(x){return}
+      if(o.t==='nohost'){ConnUI.err('peer-unavailable');return}
+      if(o.t==='hostleft'){ConnUI.err('peer-unavailable');return}
+      onMsg(o);
+    };
+    ws.onclose=()=>{if(ws===curWs)retry()};
+    ws.onerror=()=>{if(ws===curWs&&ws.readyState!==1)ConnUI.err('network')};
+  }
   function connect(){
+    if(window.RELAY_URL){connectRelay();return}
     if(peer)peer.destroy();rel=fast=null;
     if(!window.Peer){ConnUI.fail('Gagal memuat. Cek internet.');return}
     ConnUI.stage(1);
