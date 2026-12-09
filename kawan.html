@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet"></noscript>
 <script src="connui.js"></script>
 <script src="lib/peerjs.min.js"></script>
+<script src="hubshim.js"></script>
 <script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <script src="kawan-engine.js"></script>
 <style>
@@ -249,7 +250,7 @@ function runHost(){
       seats.forEach((s,i)=>{
         const d=document.createElement('div');d.className='seat'+(s.type?' on':'');d.style.setProperty('--c',COLORS[i]);
         const cv=document.createElement('canvas');cv.width=56;cv.height=60;drawLumi(cv.getContext('2d'),i,11,14,34,42,1,0,0,false);
-        d.append(cv,document.createTextNode(s.type==='phone'?'P'+(i+1)+' · HP':s.type==='key'?'P'+(i+1)+' · Keyboard':'P'+(i+1)+' kosong'));
+        d.append(cv,document.createTextNode(s.type==='phone'?'P'+(i+1)+' · '+(window.HubName&&HubName(s.cid)||'HP'):s.type==='key'?'P'+(i+1)+' · Keyboard':'P'+(i+1)+' kosong'));
         $('#seats').append(d);
       });
     }

@@ -4,7 +4,7 @@
 const room=new URLSearchParams(location.search).get('room');
 const ConnUI={stage(){},done(){},err(){},fail(){}};
 window.ConnUI=ConnUI;
-if(!room)return;
+if(!room||/[?&]hub=/.test(location.search))return;
 const STEPS=['Memuat game','Menghubungi server perantara','Mencari ruang '+room,'Mengambil kursi'];
 const ERR={
  'peer-unavailable':'Ruang tidak ditemukan. Pastikan laptop masih membuka game dan kode '+room+' benar.',

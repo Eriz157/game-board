@@ -2,51 +2,352 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>MainBareng</title>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script src="connui.js"></script>
+<script src="lib/peerjs.min.js"></script>
+<script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Baloo 2',system-ui,sans-serif;background:#2a2166 radial-gradient(#ffffff12 2px,transparent 2px) 0 0/28px 28px;color:#fff;min-height:100vh;padding:20px 16px 50px}
-nav{max-width:1100px;margin:0 auto 22px;background:#fff;color:#2a2166;border-radius:22px;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 0 #0003}
-.logo{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-right:auto}.logo b{color:#ff5d8f}
-input{font:inherit;border:0;background:#efedfb;border-radius:14px;padding:6px 14px;min-width:0;flex:1 1 160px;max-width:300px}
-#tags{max-width:1100px;margin:0 auto 18px;display:flex;gap:8px;flex-wrap:wrap}
-#tags button{font:inherit;font-weight:700;border:0;border-radius:99px;padding:4px 16px;background:#ffffff1f;color:#fff;cursor:pointer}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{font-family:'Baloo 2',system-ui,sans-serif;background:#2a2166 radial-gradient(#ffffff12 2px,transparent 2px) 0 0/28px 28px;color:#fff;user-select:none;-webkit-user-select:none}
+button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text-decoration:none}
+.hide{display:none!important}
+.logo{font-size:30px;font-weight:800;letter-spacing:-.02em}.logo b{color:#ff5d8f}
+/* ---------- laptop ---------- */
+#lap{padding:18px 16px 50px;max-width:1140px;margin:0 auto}
+nav{background:#fff;color:#2a2166;border-radius:22px;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 0 #0003;margin-bottom:18px}
+nav .logo{margin-right:auto}
+input[type=search]{font:inherit;border:0;background:#efedfb;border-radius:14px;padding:6px 14px;min-width:0;flex:1 1 160px;max-width:300px}
+#room{display:flex;gap:18px;align-items:center;background:#ffffff18;border:2px solid #ffffff26;border-radius:26px;padding:14px 18px;margin-bottom:18px}
+#qrbox{width:128px;flex:none}
+#qr{background:#fff;border:4px solid #ffd23f;border-radius:14px;padding:6px}
+#qr:empty{display:none}#qr svg{display:block;width:100%;height:auto}
+#code{font-size:26px;font-weight:800;letter-spacing:.25em;color:#ffd23f;text-align:center;line-height:1.1;margin-top:4px}
+#rinfo{flex:1;min-width:0}
+#rinfo h2{font-size:24px;line-height:1.1}
+.muted{font-size:14px;opacity:.8;line-height:1.35}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:flex;gap:6px;align-items:center;background:#ffffff1f;border-radius:99px;padding:3px 14px 3px 6px;font-weight:700;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+.chip i{font-style:normal;font-size:24px;width:34px;height:34px;border-radius:50%;background:#ffffff26;display:flex;align-items:center;justify-content:center}
+.chip.gone{opacity:.4}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+#tags{margin:0 0 16px;display:flex;gap:8px;flex-wrap:wrap}
+#tags button{font-weight:700;border-radius:99px;padding:4px 16px;background:#ffffff1f}
 #tags button.sel{background:#ffd23f;color:#2a2166}
-#grid{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:16px}
-.tile{position:relative;aspect-ratio:1;border-radius:24px;overflow:hidden;background:#ffffff14;box-shadow:0 8px 0 #0004;color:#fff;text-decoration:none;transition:transform .15s}
-a.tile:hover,a.tile:focus-visible{transform:translateY(-6px) scale(1.02);outline:4px solid #ffd23f}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:16px}
+.tile{position:relative;aspect-ratio:1;border-radius:24px;overflow:hidden;background:#ffffff14;box-shadow:0 8px 0 #0004;transition:transform .15s;text-align:left;padding:0}
+button.tile:hover,button.tile:focus-visible{transform:translateY(-6px) scale(1.02);outline:4px solid #ffd23f}
 .tile.big{grid-column:span 2;grid-row:span 2}
 .tile svg,.tile img{width:100%;height:100%;object-fit:cover;display:block}
 .tile .name{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;background:linear-gradient(transparent,#000c);font-weight:800;font-size:20px;line-height:1.1}
 .tile .name small{display:block;font-size:13px;font-weight:500;opacity:.85}
 .soon{display:flex;align-items:center;justify-content:center;text-align:center;border:3px dashed #ffffff40;box-shadow:none;background:none;font-weight:700;opacity:.55}
-#empty{max-width:1100px;margin:30px auto;text-align:center}
+#empty{margin:30px auto;text-align:center}
+#gframe{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;background:#0d0724}
+#banner{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:60;background:#fff;color:#2a2166;border-radius:20px;padding:10px 16px;display:flex;gap:12px;align-items:center;font-weight:700;box-shadow:0 10px 40px #000a;max-width:calc(100vw - 24px)}
+#banner button{border-radius:12px;padding:4px 14px;font-weight:800;background:#efedfb}
+#banner button.y{background:#ff5d8f;color:#fff}
+/* ---------- HP ---------- */
+#ph{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 0 0}
+.scr{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px 20px max(20px,env(safe-area-inset-bottom));text-align:center;overflow:auto}
+.scr h1{font-size:30px;line-height:1.1}
+#nm{font:inherit;font-size:22px;font-weight:700;text-align:center;border:3px solid #ffffff40;background:#ffffff14;color:#fff;border-radius:18px;padding:8px 14px;width:min(320px,100%);outline:0;user-select:text;-webkit-user-select:text}
+#nm:focus{border-color:#ffd23f}
+#avs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:min(340px,100%)}
+#avs button{font-size:28px;aspect-ratio:1;border-radius:16px;background:#ffffff14;border:3px solid transparent}
+#avs button.sel{border-color:#ffd23f;background:#ffd23f33;transform:scale(1.08)}
+.big-btn{background:#ffd23f;color:#2a2166;font-weight:800;font-size:24px;border-radius:20px;padding:8px 44px;box-shadow:0 6px 0 #b8901a}
+.big-btn:disabled{background:#ffffff26;color:#ffffff80;box-shadow:none}
+#me{font-size:84px;line-height:1;animation:bob 2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.link{font-size:14px;opacity:.7;text-decoration:underline;padding:6px}
+#gwrap{flex:1;min-height:0;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:10px;padding:0 12px 6px;font-weight:800}
+#bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bar button{background:#ffffff1f;border-radius:12px;padding:2px 14px;font-weight:800}
+#gf{flex:1;min-height:0;width:100%;border:0;padding-bottom:env(safe-area-inset-bottom);background:#0d0724}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#2a2166;border-radius:16px;padding:8px 18px;font-weight:800;z-index:70;white-space:nowrap}
+@media(max-width:760px){#room{flex-direction:column;text-align:center}#chips{justify-content:center}}
 </style>
 </head>
 <body>
-<nav><div class="logo">Main<b>Bareng</b></div><input id="q" type="search" placeholder="Cari game…" aria-label="Cari game"></nav>
-<div id="tags"></div>
-<main id="grid"></main>
-<p id="empty" hidden>Belum ada game yang cocok.</p>
+
+<div id="lap" class="hide">
+  <nav><div class="logo">Main<b>Bareng</b></div><input id="q" type="search" placeholder="Cari game…" aria-label="Cari game"></nav>
+  <section id="room">
+    <div id="qrbox"><div id="qr"></div><div id="code">-----</div></div>
+    <div id="rinfo">
+      <h2>Ruang tamu</h2>
+      <div class="muted" id="netinfo">Menyiapkan koneksi…</div>
+      <div id="chips"></div>
+    </div>
+  </section>
+  <div id="tags"></div>
+  <main id="grid"></main>
+  <p id="empty" class="hide">Belum ada game yang cocok.</p>
+  <div id="banner" class="hide"></div>
+</div>
+
+<div id="ph" class="hide">
+  <div id="setup" class="scr hide">
+    <div class="logo">Main<b>Bareng</b></div>
+    <h1>Siapa namamu?</h1>
+    <input id="nm" maxlength="12" placeholder="Nama" autocomplete="off">
+    <div id="avs"></div>
+    <button class="big-btn" id="go" disabled>Masuk</button>
+  </div>
+  <div id="wait" class="scr hide">
+    <div id="me"></div>
+    <h1 id="hi"></h1>
+    <div class="muted">Menunggu laptop memilih game…<br>Kamu tidak perlu scan lagi untuk game berikutnya.</div>
+    <div id="chips2" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"></div>
+    <button class="link" id="edit">Ganti nama atau avatar</button>
+  </div>
+  <div id="gwrap" class="hide">
+    <div id="bar"><span id="barname"></span><button id="home">⌂ Menu</button></div>
+    <iframe id="gf" allow="autoplay; fullscreen"></iframe>
+  </div>
+  <div id="toast" class="hide"></div>
+</div>
+
 <script src="games.js"></script>
 <script>
+'use strict';
 const $=s=>document.querySelector(s);
-let tag='Semua';
-['Semua',...new Set(GAMES.flatMap(g=>g.tags))].forEach(t=>{
-  const b=document.createElement('button');b.textContent=t;b.className=t===tag?'sel':'';
-  b.onclick=()=>{tag=t;[...$('#tags').children].forEach(x=>x.classList.toggle('sel',x===b));render()};
-  $('#tags').append(b);
-});
-function render(){
-  const q=$('#q').value.toLowerCase().trim();
-  const list=GAMES.filter(g=>(tag==='Semua'||g.tags.includes(tag))&&g.title.toLowerCase().includes(q));
-  $('#grid').innerHTML=list.map(g=>`<a class="tile ${g.big?'big':''}" href="${g.file}">${g.thumb}<div class="name">${g.title}<small>${g.players} pemain · HP jadi stik</small></div></a>`).join('')
-    +(!q&&tag==='Semua'?'<div class="tile soon">Game baru<br>segera hadir</div>'.repeat(4):'');
-  $('#empty').hidden=list.length>0;
+const PREFIX='mainbareng-v1-';
+const room=new URLSearchParams(location.search).get('room');
+const peerOpts=window.PEER_OPTS||{};
+const AVS=['🦊','🐼','🐸','🦁','🐙','🦄','🐯','🐵','🐧','🦖','🐱','🐻'];
+const chipHTML=p=>`<div class="chip ${p.gone?'gone':''}"><i>${p.av||'🙂'}</i>${p.name.replace(/[<&]/g,'')}</div>`;
+
+/* ================= LAPTOP ================= */
+function runLaptop(){
+  $('#lap').classList.remove('hide');
+  const players=new Map(),connPid=new Map();
+  let game=null,frame=null,frameReady=false,link='';
+  let tag='Semua';
+  const now=()=>performance.now();
+
+  /* katalog */
+  ['Semua',...new Set(GAMES.flatMap(g=>g.tags))].forEach(t=>{
+    const b=document.createElement('button');b.textContent=t;b.className=t===tag?'sel':'';
+    b.onclick=()=>{tag=t;[...$('#tags').children].forEach(x=>x.classList.toggle('sel',x===b));render()};
+    $('#tags').append(b);
+  });
+  function render(){
+    const q=$('#q').value.toLowerCase().trim();
+    const list=GAMES.filter(g=>(tag==='Semua'||g.tags.includes(tag))&&g.title.toLowerCase().includes(q));
+    $('#grid').innerHTML=list.map(g=>`<button class="tile ${g.big?'big':''}" data-f="${g.file}">${g.thumb}<div class="name">${g.title}<small>${g.players} pemain · HP jadi stik</small></div></button>`).join('')
+      +(!q&&tag==='Semua'?'<div class="tile soon">Game baru<br>segera hadir</div>'.repeat(4):'');
+    $('#empty').classList.toggle('hide',list.length>0);
+    $('#grid').querySelectorAll('.tile[data-f]').forEach(b=>b.onclick=()=>launch(GAMES.find(g=>g.file===b.dataset.f)));
+  }
+  $('#q').oninput=render;render();
+
+  /* pemain */
+  const roster=()=>[...players.values()].map(p=>({pid:p.pid,name:p.name,av:p.av,gone:p.gone}));
+  function chips(){
+    const r=roster();
+    $('#chips').innerHTML=r.length?r.map(chipHTML).join(''):'<div class="muted">Belum ada pemain. Scan QR di samping dengan kamera HP.</div>';
+  }
+  const sendRel=(p,m)=>{if(p.rel&&p.rel.open)p.rel.send(m)};
+  const screenMsg=()=>({h:'screen',game:game?{file:game.file,title:game.title}:null});
+  const welcomeMsg=()=>({...screenMsg(),h:'welcome'});
+  function broadcast(m){players.forEach(p=>{if(!p.gone)sendRel(p,m)})}
+  const pushRoster=()=>{chips();broadcast({h:'roster',list:roster()})};
+  const toFrame=m=>{if(frame&&frame.contentWindow)frame.contentWindow.postMessage({hubmsg:1,...m},'*')};
+  function reopen(p){if(frameReady){toFrame({close:1,vid:p.pid});toFrame({open:1,vid:p.pid})}}
+  function markGone(p){if(p.gone)return;p.gone=true;if(frameReady)toFrame({close:1,vid:p.pid});pushRoster()}
+
+  function onData(conn,m){
+    if(!m)return;
+    if(m.h==='hello'){
+      let p=players.get(m.pid);
+      if(!p){p={pid:m.pid,name:'',av:'',rel:null,fast:null,seen:now(),gone:false};players.set(m.pid,p)}
+      p.name=String(m.name||'Pemain').slice(0,12);p.av=String(m.av||'').slice(0,4);
+      connPid.set(conn,p);
+      if(m.ch==='fast'){p.fast=conn;return}
+      p.rel=conn;p.seen=now();p.gone=false;
+      reopen(p);
+      sendRel(p,welcomeMsg());
+      pushRoster();return;
+    }
+    const p=connPid.get(conn);if(!p)return;
+    p.seen=now();
+    if(p.gone){p.gone=false;reopen(p);pushRoster()}
+    if(m.h==='ping')sendRel(p,{h:'pong'});
+    else if(m.h==='leave'&&game)ask(`🙋 <b>${p.name.replace(/[<&]/g,'')}</b> ingin kembali ke menu`,'Kembali ke menu',exit);
+    else if(m.g!==undefined&&frameReady)toFrame({rx:1,vid:p.pid,d:m.g});
+  }
+  function onClose(conn){
+    const p=connPid.get(conn);connPid.delete(conn);if(!p)return;
+    if(p.fast===conn)p.fast=null;
+    if(p.rel===conn){p.rel=null;markGone(p)}
+  }
+  setInterval(()=>players.forEach(p=>{if(!p.gone&&now()-p.seen>15000)markGone(p)}),2000);
+
+  /* jaringan */
+  function startNet(){
+    if(!window.Peer){$('#netinfo').textContent='Koneksi HP gagal dimuat. Cek internet.';return}
+    const code=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('');
+    const peer=new Peer(PREFIX+code,peerOpts);
+    peer.on('open',()=>{
+      $('#code').textContent=code;
+      link=location.href.split(/[?#]/)[0]+'?room='+code;
+      if(location.protocol==='file:'||/^(localhost|127\.)/.test(location.hostname)){$('#netinfo').textContent='HP belum bisa scan karena dibuka dari file di laptop. Upload dulu ke GitHub Pages.';return}
+      if(window.qrcode){const q=qrcode(0,'M');q.addData(link);q.make();$('#qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+      $('#netinfo').textContent='Scan sekali dengan kamera HP, isi nama, lalu main semua game tanpa scan lagi. Satu HP untuk satu pemain.';
+    });
+    peer.on('connection',conn=>{conn.on('data',m=>onData(conn,m));conn.on('close',()=>onClose(conn))});
+    peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
+    peer.on('error',e=>{if(!link)$('#netinfo').textContent='Koneksi gagal ('+e.type+'). Muat ulang halaman.'});
+  }
+
+  /* menjalankan game */
+  function launch(g){
+    if(!g)return;
+    exit(true);
+    game=g;frameReady=false;
+    frame=document.createElement('iframe');frame.id='gframe';frame.allow='autoplay; fullscreen';
+    frame.src=g.file+'?hub=host';document.body.append(frame);
+  }
+  function exit(silent){
+    if(frame){frame.remove();frame=null}
+    frameReady=false;
+    $('#banner').classList.add('hide');
+    if(game){game=null;if(!silent)broadcast(screenMsg())}
+  }
+  addEventListener('message',e=>{
+    const m=e.data;
+    if(!m||!m.hubmsg||!frame||e.source!==frame.contentWindow)return;
+    if(m.ready){
+      frameReady=true;
+      players.forEach(p=>{if(!p.gone)toFrame({open:1,vid:p.pid})});
+      broadcast(screenMsg());
+    }else if(m.tx){
+      const p=players.get(m.vid);if(!p||p.gone)return;
+      const c=game&&game.fast&&p.fast&&p.fast.open?p.fast:p.rel;
+      if(c&&c.open)c.send({g:m.d});
+    }else if(m.exit)ask('Kembali ke menu utama? Permainan yang sedang berjalan akan berhenti.','Ya, kembali',exit);
+  });
+  let askTimer=null;
+  function ask(html,yes,fn){
+    const b=$('#banner');b.innerHTML=`<span>${html}</span><button class="y">${yes}</button><button>Batal</button>`;
+    b.classList.remove('hide');
+    b.children[1].onclick=()=>{b.classList.add('hide');fn()};
+    b.children[2].onclick=()=>b.classList.add('hide');
+    clearTimeout(askTimer);askTimer=setTimeout(()=>b.classList.add('hide'),12000);
+  }
+  chips();startNet();
+  window.__hub={players,get game(){return game},get frame(){return frame},launch,exit};
 }
-$('#q').oninput=render;render();
+
+/* ================= HP ================= */
+function runPhone(){
+  $('#ph').classList.remove('hide');
+  let prof=null;
+  try{prof=JSON.parse(localStorage.getItem('mb-profile'))}catch(e){}
+  const save=()=>{try{localStorage.setItem('mb-profile',JSON.stringify(prof))}catch(e){}};
+  let peer=null,rel=null,fast=null,welcomed=false,padWanted=false,lastHeard=0,timer=null,screen=null,started=false;
+  const buzz=v=>{if(navigator.vibrate)navigator.vibrate(v)};
+  const frame=()=>$('#gf');
+  const toFrame=m=>{const f=frame();if(f&&f.contentWindow)f.contentWindow.postMessage({hubmsg:1,...m},'*')};
+  function toast(t){const el=$('#toast');el.textContent=t;el.classList.remove('hide');clearTimeout(el.t);el.t=setTimeout(()=>el.classList.add('hide'),2500)}
+
+  /* profil */
+  function showSetup(){
+    $('#setup').classList.remove('hide');$('#wait').classList.add('hide');$('#gwrap').classList.add('hide');
+    let av=(prof&&prof.av)||AVS[Math.random()*AVS.length|0];
+    $('#nm').value=(prof&&prof.name)||'';
+    $('#avs').innerHTML=AVS.map(a=>`<button data-a="${a}" class="${a===av?'sel':''}">${a}</button>`).join('');
+    $('#avs').onclick=e=>{const b=e.target.closest('button');if(!b)return;av=b.dataset.a;[...$('#avs').children].forEach(x=>x.classList.toggle('sel',x===b))};
+    const ok=()=>{$('#go').disabled=!$('#nm').value.trim()};
+    $('#nm').oninput=ok;ok();
+    $('#go').onclick=()=>{
+      const id=(prof&&prof.pid)||Math.random().toString(36).slice(2,10);
+      prof={pid:id,name:$('#nm').value.trim().slice(0,12),av};save();
+      $('#setup').classList.add('hide');
+      if(started){render();sendHello()}else begin();
+    };
+  }
+  function render(){
+    if(screen){
+      $('#wait').classList.add('hide');$('#gwrap').classList.remove('hide');
+      $('#barname').textContent=prof.av+' '+prof.name+' · '+screen.title;
+    }else{
+      $('#gwrap').classList.add('hide');$('#wait').classList.remove('hide');
+      $('#me').textContent=prof.av;$('#hi').textContent='Halo, '+prof.name+'!';
+      const f=frame();if(f&&f.getAttribute('src')){f.removeAttribute('src');padWanted=false}
+    }
+  }
+  function setScreen(s){
+    const changed=JSON.stringify(s)!==JSON.stringify(screen);
+    screen=s;render();
+    if(s&&changed){
+      padWanted=false;
+      frame().src=`${s.file}?hub=pad&room=HUB&pid=${encodeURIComponent(prof.pid)}&name=${encodeURIComponent(prof.name)}&av=${encodeURIComponent(prof.av)}`;
+      buzz([60,40,60]);
+    }
+  }
+  $('#edit').onclick=showSetup;
+  $('#home').onclick=()=>{if(rel&&rel.open){rel.send({h:'leave'});toast('Permintaan dikirim ke laptop')}};
+
+  /* jembatan ke game di dalam iframe */
+  addEventListener('message',e=>{
+    const m=e.data;
+    if(!m||!m.hubmsg||e.source!==frame().contentWindow)return;
+    if(m.padready){padWanted=true;if(welcomed)toFrame({open:1})}
+    else if(m.tx){const c=m.fast&&fast&&fast.open?fast:rel;if(c&&c.open)c.send({g:m.d})}
+  });
+
+  /* sambungan */
+  function sendHello(){
+    if(rel&&rel.open)rel.send({h:'hello',ch:'rel',pid:prof.pid,name:prof.name,av:prof.av});
+    if(fast&&fast.open)fast.send({h:'hello',ch:'fast',pid:prof.pid,name:prof.name,av:prof.av});
+  }
+  function onMsg(m){
+    lastHeard=performance.now();
+    if(m.h==='welcome'){
+      welcomed=true;ConnUI.done();setScreen(m.game);
+      if(padWanted)toFrame({open:1});
+    }else if(m.h==='screen')setScreen(m.game);
+    else if(m.h==='roster')$('#chips2').innerHTML=m.list.map(chipHTML).join('');
+    else if(m.g!==undefined)toFrame({rx:1,d:m.g});
+  }
+  function retry(msg){
+    welcomed=false;
+    if(padWanted){padWanted=false;toFrame({closed:1})}
+    clearTimeout(timer);timer=setTimeout(connect,1500);
+  }
+  function connect(){
+    if(peer)peer.destroy();rel=fast=null;
+    if(!window.Peer){ConnUI.fail('Gagal memuat. Cek internet.');return}
+    ConnUI.stage(1);
+    const p=peer=new Peer(peerOpts);lastHeard=performance.now();
+    p.on('open',()=>{
+      ConnUI.stage(2);
+      const r=rel=p.connect(PREFIX+room,{label:'rel',serialization:'json',reliable:true});
+      const f=fast=p.connect(PREFIX+room,{label:'fast',serialization:'json',reliable:false});
+      r.on('open',()=>{ConnUI.stage(3);lastHeard=performance.now();r.send({h:'hello',ch:'rel',pid:prof.pid,name:prof.name,av:prof.av})});
+      f.on('open',()=>f.send({h:'hello',ch:'fast',pid:prof.pid,name:prof.name,av:prof.av}));
+      r.on('data',onMsg);f.on('data',onMsg);
+      r.on('close',()=>{if(p===peer)retry()});
+    });
+    p.on('error',e=>{ConnUI.err(e&&e.type);if(p===peer)retry()});
+  }
+  setInterval(()=>{
+    if(!started)return;
+    if(rel&&rel.open)rel.send({h:'ping'});
+    if(performance.now()-lastHeard>9000){lastHeard=performance.now();retry()}
+  },1500);
+  function begin(){started=true;render();connect()}
+  if(prof&&prof.name&&prof.pid)begin();else showSetup();
+}
+
+room?runPhone():runLaptop();
 </script>
 </body>
 </html>

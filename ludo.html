@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet"></noscript>
 <script src="connui.js"></script>
 <script src="lib/peerjs.min.js"></script>
+<script src="hubshim.js"></script>
 <script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <script src="ludo-engine.js"></script>
 <style>
@@ -546,7 +547,7 @@ function runHost(){
       el.style.setProperty('--c',HEX[c]);
       el.classList.toggle('off',!on);
       el.classList.toggle('turn',playing&&turnShown===c);
-      const kind=s.type==='phone'?(s.gone?'📵 terputus, dibantu bot':'📱 HP'):on?'🤖 Bot':'Kosong';
+      const kind=s.type==='phone'?(s.gone?'📵 terputus, dibantu bot':'📱 '+(window.HubName&&HubName(s.cid)||'HP')):on?'🤖 Bot':'Kosong';
       const done=playing&&G.active[c]?vis[c].filter(r=>r===FINISH).length:0;
       const html=`<b>${NAMES[c]}</b><div class="meta">${kind}</div>`+(playing&&G.active[c]?`<div class="row"><span>🏁 ${done}/4</span><span>🎒 ${held[c].length}</span>${frozen[c]?'<span>❄️ beku</span>':''}${mirror[c]?'<span>🪞 terkutuk</span>':''}</div><div class="bag">${held[c].map(k=>`<span>${ITEMS[k].icon} ${ITEMS[k].name}</span>`).join('')}</div>`:'');
       if(el.dataset.html!==html){

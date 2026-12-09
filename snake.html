@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet"></noscript>
 <script src="connui.js"></script>
 <script src="lib/peerjs.min.js"></script>
+<script src="hubshim.js"></script>
 <script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <script src="snake-engine.js"></script>
 <style>
@@ -719,7 +720,7 @@ function runHost(){
       el.style.setProperty('--c',HEX[c]);
       el.classList.toggle('off',!on);
       el.classList.toggle('turn',playing&&!drafting&&turnShown===c);
-      const kind=s.type==='phone'?(s.gone?'📵 dibantu bot':'📱 HP'):on?'🤖 Bot':'Kosong';
+      const kind=s.type==='phone'?(s.gone?'📵 dibantu bot':'📱 '+(window.HubName&&HubName(s.cid)||'HP')):on?'🤖 Bot':'Kosong';
       let html=`<h2>${NAMES[c]}<small>${kind}</small></h2>`;
       if(playing&&!drafting&&G.active[c]){
         const v=view[c],r=ROLES[v.role];el.style.setProperty('--r',r.color);

@@ -6,6 +6,7 @@
 <title>Neon Hoki 4 Arah</title>
 <script src="connui.js"></script>
 <script src="lib/peerjs.min.js"></script>
+<script src="hubshim.js"></script>
 <script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -207,7 +208,7 @@ function runHost(){
   function ui(){
     const html=seats.map((s,i)=>{
       const playing=mode!=='lobby';
-      const label=s.type==='phone'?'HP tersambung':s.type==='key'?'Keyboard':playing&&s.alive?'Bot':$('#bots').checked?'Bot (bisa diganti pemain)':'Menunggu pemain…';
+      const label=s.type==='phone'?(window.HubName&&HubName(s.cid)||'HP tersambung'):s.type==='key'?'Keyboard':playing&&s.alive?'Bot':$('#bots').checked?'Bot (bisa diganti pemain)':'Menunggu pemain…';
       const on=playing?s.alive:!!s.type;
       const hearts=playing?(s.alive?'♥'.repeat(s.lives):'KELUAR'):'';
       return `<div class="seat ${on?'on':''}" style="--c:${COLORS[i]}"><div class="dot"></div><div><b>P${i+1} · ${NAMES[i]}</b><span>${label}</span></div><div class="hearts">${hearts}</div></div>`;
