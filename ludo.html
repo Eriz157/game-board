@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ludo Chaos</title>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet"></noscript>
+<script src="connui.js"></script>
+<script src="lib/peerjs.min.js"></script>
+<script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <script src="ludo-engine.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -432,16 +434,16 @@ function runPad(){
   function retry(msg){$('#who').textContent=msg;clearTimeout(timer);timer=setTimeout(connect,1500)}
   function connect(){
     if(peer)peer.destroy();conn=null;
-    if(!window.Peer){$('#who').textContent='Gagal memuat. Cek internet.';return}
-    const p=peer=new Peer(peerOpts);
+    if(!window.Peer){ConnUI.fail('Gagal memuat. Cek internet.');$('#who').textContent='Gagal memuat. Cek internet.';return}
+    ConnUI.stage(1);const p=peer=new Peer(peerOpts);
     lastHeard=performance.now();
-    p.on('open',()=>{
+    p.on('open',()=>{ConnUI.stage(2);
       const c=conn=p.connect(PREFIX+room,{serialization:'json',reliable:true});
-      c.on('open',()=>{lastHeard=performance.now();sent=0;send({t:'join',cid})});
+      c.on('open',()=>{ConnUI.stage(3);lastHeard=performance.now();sent=0;send({t:'join',cid})});
       c.on('data',m=>{
         lastHeard=performance.now();
-        if(m.t==='seat'){seat=m.seat;$('#pad').style.setProperty('--c',HEX[seat]);$('#who').textContent=NAMES[seat]}
-        else if(m.t==='full')$('#who').textContent='Ruang penuh';
+        if(m.t==='seat'){ConnUI.done();seat=m.seat;$('#pad').style.setProperty('--c',HEX[seat]);$('#who').textContent=NAMES[seat]}
+        else if(m.t==='full'){ConnUI.done();$('#who').textContent='Ruang penuh'}
         else if(m.t==='state'){
           const turnStarted=(!S||S.turn!==m.turn)&&m.playing&&m.turn===seat;
           const same=JSON.stringify(S)===JSON.stringify(m);
@@ -462,7 +464,7 @@ function runPad(){
       });
       c.on('close',()=>{if(p===peer)retry('Menyambung lagi…')});
     });
-    p.on('error',()=>{if(p===peer)retry('Mencari ruang '+room+'…')});
+    p.on('error',e=>{ConnUI.err(e&&e.type);if(p===peer)retry('Mencari ruang '+room+'…')});
   }
   setInterval(()=>{
     send({t:'ping'});
