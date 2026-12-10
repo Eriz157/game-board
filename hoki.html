@@ -7,6 +7,7 @@
 <script src="connui.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="hubshim.js"></script>
+<script src="seatpick.js"></script>
 <script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -103,6 +104,8 @@ function runPad(){
   let pos=0,pushes=0,dragId=null;
   let conn=null,seq=0,peer=null,timer=null,lastHeard=0,ping=null;
   const send=m=>{if(conn&&conn.open)conn.send(m)};
+  let padPlaying=false;
+  const SP=SeatPick.pad({names:NAMES.map(n=>n.toUpperCase()),colors:COLORS,send,canChange:()=>!padPlaying});
   const sendInput=()=>send({t:'i',s:++seq,x:pos,n:pushes});
 
   const slider=$('#slider'),knob=$('#knob'),btn=$('#push');
@@ -142,9 +145,11 @@ function runPad(){
       c.on('open',()=>{ConnUI.stage(3);lastHeard=performance.now();send({t:'join',cid});sendInput()});
       c.on('data',m=>{
         lastHeard=performance.now();
-        if(m.t==='seat'){ConnUI.done();$('#pad').style.setProperty('--c',COLORS[m.seat]);$('#who').textContent='P'+(m.seat+1)+' · '+NAMES[m.seat].toUpperCase();$('#hint').textContent=m.seat%2?'◀ NAIK  ·  TURUN ▶':'◀ KIRI  ·  KANAN ▶';place()}
+        if(SP.msg(m))return;
+        if(m.t==='seat'){ConnUI.done();SP.seated();$('#pad').style.setProperty('--c',COLORS[m.seat]);$('#who').textContent='P'+(m.seat+1)+' · '+NAMES[m.seat].toUpperCase();$('#hint').textContent=m.seat%2?'◀ NAIK  ·  TURUN ▶':'◀ KIRI  ·  KANAN ▶';place()}
         else if(m.t==='full'){ConnUI.done();$('#who').textContent='Ruang penuh'}
         else if(m.t==='st'){
+          padPlaying=!!m.playing;
           $('#padStart').style.visibility=m.canStart?'visible':'hidden';
           $('#info').textContent=(m.playing?'Nyawa '+'♥'.repeat(m.lives):m.msg)+(ping!=null?'  ·  '+ping+' ms':'');
         }
@@ -171,6 +176,7 @@ function runHost(){
   const unrot=(x,y,i)=>rot(x,y,(4-i)%4);
 
   const seats=NAMES.map(()=>({type:null,conn:null,cid:null,seq:0,seen:0,x:0,n:null,want:0,keys:[0,0],lives:0,alive:false,flash:0}));
+  const SPH=SeatPick.host({seats,canSit:()=>mode!=='play'&&mode!=='count',sit:(cn,cid,i)=>join(cn,cid,i),canStand:()=>mode!=='play'&&mode!=='count',stand:i=>free(i),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):s.type==='key'?'Keyboard':'Bot'});
   const paddles=NAMES.map((_,s)=>({s,u:0,y:PY,t:1,vx:0,vy:0,err:0,errT:0}));
   let pucks=[],parts=[],mode='lobby',walls=[],staticLayer=null,shake=0,countdown=0,winner=-1,time=0;
 
@@ -206,6 +212,7 @@ function runHost(){
   const canStart=()=>mode!=='play'&&mode!=='count'&&count()>0&&(count()>=2||$('#bots').checked);
   let uiCache='';
   function ui(){
+    SPH.refresh();
     const html=seats.map((s,i)=>{
       const playing=mode!=='lobby';
       const label=s.type==='phone'?(window.HubName&&HubName(s.cid)||'HP tersambung'):s.type==='key'?'Keyboard':playing&&s.alive?'Bot':$('#bots').checked?'Bot (bisa diganti pemain)':'Menunggu pemain…';
@@ -219,10 +226,9 @@ function runHost(){
   }
   function changed(){if(mode==='lobby')rebuild();ui()}
   function free(i){Object.assign(seats[i],{type:null,conn:null,cid:null,x:0,n:null,want:0,keys:[0,0],seq:0});changed()}
-  function join(conn,cid){
+  function join(conn,cid,want){
     let i=seats.findIndex(s=>s.cid===cid);
-    if(i<0)i=ORDER.find(n=>!seats[n].type);
-    if(i===undefined){conn.send({t:'full'});return -1}
+    if(i<0){if(want===undefined){SPH.wait(conn,cid);return -1}i=want}
     const old=seats[i].conn;
     Object.assign(seats[i],{type:'phone',conn,cid,seq:0,seen:performance.now(),x:0,n:null,want:0,keys:[0,0]});
     if(old&&old!==conn)old.close();
@@ -250,6 +256,7 @@ function runHost(){
       c.on('data',m=>{
         if(!m)return;
         if(m.t==='join'){join(c,String(m.cid));return}
+        if(SPH.msg(c,m))return;
         const i=seats.findIndex(s=>s.conn===c);
         if(i<0)return;
         const s=seats[i];s.seen=performance.now();
@@ -261,7 +268,7 @@ function runHost(){
         else if(m.t==='ping')c.send({t:'pong',ts:m.ts});
         else if(m.t==='start')start();
       });
-      c.on('close',()=>drop(c));
+      c.on('close',()=>{SPH.drop(c);drop(c)});
     });
     peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
     peer.on('error',e=>{if(!link)$('#netinfo').textContent='Koneksi gagal ('+e.type+'). Muat ulang halaman.'});

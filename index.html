@@ -71,6 +71,20 @@ button.tile:hover,button.tile:focus-visible{transform:translateY(-6px) scale(1.0
 #bar button{background:#ffffff1f;border-radius:12px;padding:2px 14px;font-weight:800}
 #gf{flex:1;min-height:0;width:100%;border:0;padding-bottom:env(safe-area-inset-bottom);background:#0d0724}
 #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#2a2166;border-radius:16px;padding:8px 18px;font-weight:800;z-index:70;white-space:nowrap}
+
+#lapjoin{margin-top:10px}#lapjoin .btn,#lapform .btn{background:#ffffff22;border-radius:14px;padding:8px 14px;font-weight:800}
+#lapform{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#lapform input{padding:9px 12px;border-radius:12px;border:2px solid #ffffff33;background:#ffffff14;color:inherit;font:inherit;width:150px}
+#ldock{position:fixed;left:0;right:0;bottom:0;height:var(--lh,300px);z-index:60;background:#0d0724;border-top:2px solid #ffffff2a;box-shadow:0 -10px 30px #0008}
+#linner{display:flex;width:min(1000px,100%);height:100%;margin:0 auto}
+#lside{width:78px;flex:none;display:flex;flex-direction:column;gap:8px;padding:8px;background:#160c36}
+#lside button{border-radius:16px;background:#ffffff1f;color:#fff;font-weight:800;padding:8px 2px;line-height:1.1;touch-action:none;-webkit-user-select:none;user-select:none}
+#lpeek{flex:1;font-size:30px;display:flex;flex-direction:column;align-items:center;justify-content:center}#lpeek span{font-size:11px;letter-spacing:.05em}
+#lpeek.down{background:#ffd23f;color:#2a2166}
+#lbox{position:relative;flex:1;min-width:0}#lpad{width:100%;height:100%;border:0;background:#0d0724;display:block}
+#lcurtain{position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(45deg,#160c36,#160c36 14px,#1c1044 14px,#1c1044 28px);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:22px;color:#fff}
+#lcurtain small{display:block;font-size:13px;font-weight:600;opacity:.8;margin-top:6px}
+#ldock.open #lcurtain,#ldock.nosecret #lcurtain{display:none}
+#ldock.min{height:50px}#ldock.min #lbox{display:none}#ldock.min #lside{width:100%;flex-direction:row}#ldock.min #lpeek{font-size:20px;flex-direction:row;gap:6px}
 @media(max-width:760px){#room{flex-direction:column;text-align:center}#chips{justify-content:center}}
 @media(orientation:landscape) and (max-height:520px){
 #gwrap{flex-direction:row}
@@ -93,6 +107,10 @@ button.tile:hover,button.tile:focus-visible{transform:translateY(-6px) scale(1.0
       <h2>Ruang tamu</h2>
       <div class="muted" id="netinfo">Menyiapkan koneksi…</div>
       <div id="chips"></div>
+      <div id="lapjoin">
+        <button class="btn" id="addlap">💻 Main di laptop ini (tanpa HP)</button>
+        <form id="lapform" class="hide"><input id="lapname" maxlength="12" placeholder="Namamu" autocomplete="off"><button type="submit" class="btn">Gabung</button><button type="button" class="btn" id="lapcancel">Batal</button></form>
+      </div>
     </div>
   </section>
   <div id="tags"></div>
@@ -123,6 +141,12 @@ button.tile:hover,button.tile:focus-visible{transform:translateY(-6px) scale(1.0
   <div id="toast" class="hide"></div>
 </div>
 
+<div id="ldock" class="hide">
+  <div id="linner">
+    <div id="lside"><button id="lpeek" aria-label="Tahan untuk membuka layar pribadi">👁<span>TAHAN</span></button><button id="lmin" aria-label="Kecilkan">▾</button><button id="lout" aria-label="Keluar dari kursi laptop">✕</button></div>
+    <div id="lbox"><iframe id="lpad" allow="autoplay"></iframe><div id="lcurtain"><div>🔒 Layar pribadi<small>Tahan tombol 👁 (atau tombol Spasi) untuk membuka</small></div></div></div>
+  </div>
+</div>
 <script src="games.js"></script>
 <script>
 'use strict';
@@ -197,7 +221,65 @@ function runLaptop(){
     if(p.fast===conn)p.fast=null;
     if(p.rel===conn){p.rel=null;markGone(p)}
   }
-  setInterval(()=>players.forEach(p=>{if(!p.gone&&now()-p.seen>15000)markGone(p)}),2000);
+  setInterval(()=>players.forEach(p=>{if(!p.local&&!p.gone&&now()-p.seen>15000)markGone(p)}),2000);
+
+
+  /* ===== pemain laptop (tanpa HP): konsol mini di bawah layar, layar pribadi ditutup sampai tombol ditahan ===== */
+  let local=null,lpad=null,lconn=null,picking=false;
+  const dock=$('#ldock');
+  const toPad=m=>{if(lpad&&lpad.contentWindow)lpad.contentWindow.postMessage({hubmsg:1,...m},'*')};
+  const setPeek=v=>{dock.classList.toggle('open',!!v);$('#lpeek').classList.toggle('down',!!v)};
+  const dockH=()=>dock.classList.contains('min')?50:Math.min(320,Math.round(innerHeight*.42));
+  function layoutDock(){
+    const on=!dock.classList.contains('hide');
+    document.documentElement.style.setProperty('--lh',dockH()+'px');
+    if(frame){frame.style.bottom=on?dockH()+'px':'0';frame.style.height=on?`calc(100% - ${dockH()}px)`:'100%'}
+  }
+  addEventListener('resize',layoutDock);
+  function showDock(){
+    if(!local||!game||!frameReady||lpad)return;
+    dock.classList.remove('hide','open','min');
+    dock.classList.toggle('nosecret',!game.secret);
+    lpad=$('#lpad');lconn=lconn||{open:true,send(m){if(m&&m.g!==undefined)toPad({rx:1,d:m.g})}};
+    const p=players.get(local.pid);p.rel=lconn;connPid.set(lconn,p);p.gone=false;
+    lpad.onload=()=>{try{['keydown','keyup'].forEach(t=>lpad.contentWindow.addEventListener(t,keyPeek))}catch(e){}};
+    lpad.src=`${game.file}?hub=pad&room=HUB&pid=${encodeURIComponent(local.pid)}&name=${encodeURIComponent(local.name)}&av=${encodeURIComponent(local.av)}`;
+    picking=false;layoutDock();
+  }
+  function hideDock(){
+    if(!lpad)return;
+    lpad=null;$('#lpad').removeAttribute('src');$('#lpad').src='about:blank';setPeek(false);dock.classList.add('hide');layoutDock();
+  }
+  function keyPeek(e){
+    if(e.code!=='Space'||e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;
+    if(!lpad)return;e.preventDefault();
+    if(e.type==='keydown'&&!e.repeat)setPeek(true);else if(e.type==='keyup')setPeek(false);
+  }
+  addEventListener('keydown',keyPeek);addEventListener('keyup',keyPeek);addEventListener('blur',()=>setPeek(false));
+  const pk=$('#lpeek');
+  pk.addEventListener('pointerdown',e=>{e.preventDefault();try{pk.setPointerCapture(e.pointerId)}catch(_){}setPeek(true)});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>pk.addEventListener(t,()=>setPeek(false)));
+  $('#lmin').onclick=()=>{dock.classList.toggle('min');$('#lmin').textContent=dock.classList.contains('min')?'▴':'▾';layoutDock()};
+  $('#lout').onclick=()=>{ask('Keluar dari kursi laptop?','Ya, keluar',removeLocal)};
+  function removeLocal(){
+    if(!local)return;
+    const p=players.get(local.pid);
+    if(p){if(frameReady)toFrame({close:1,vid:p.pid});players.delete(local.pid);connPid.delete(lconn)}
+    local=null;hideDock();$('#addlap').classList.remove('hide');pushRoster();
+  }
+  $('#addlap').onclick=()=>{$('#addlap').classList.add('hide');$('#lapform').classList.remove('hide');$('#lapname').value='';$('#lapname').focus()};
+  $('#lapcancel').onclick=()=>{$('#lapform').classList.add('hide');$('#addlap').classList.remove('hide')};
+  $('#lapform').onsubmit=e=>{
+    e.preventDefault();
+    if(local)return;
+    const name=($('#lapname').value.trim()||'Laptop').slice(0,12);
+    lconn=lconn||{open:true,send(m){if(m&&m.g!==undefined)toPad({rx:1,d:m.g})}};
+    local={pid:'lap-'+Math.random().toString(36).slice(2,8),name,av:'💻'};
+    const p={pid:local.pid,name,av:'💻',rel:lconn,fast:null,seen:now(),gone:false,local:true};
+    players.set(local.pid,p);connPid.set(lconn,p);
+    $('#lapform').classList.add('hide');pushRoster();
+    if(game&&frameReady){toFrame({open:1,vid:p.pid});showDock()}
+  };
 
   /* jaringan */
   function showRoom(code){
@@ -247,6 +329,7 @@ function runLaptop(){
     frame.src=g.file+'?hub=host';document.body.append(frame);
   }
   function exit(silent){
+    hideDock();
     if(frame){frame.remove();frame=null}
     frameReady=false;
     $('#banner').classList.add('hide');
@@ -254,11 +337,17 @@ function runLaptop(){
   }
   addEventListener('message',e=>{
     const m=e.data;
+    if(m&&m.hubmsg&&lpad&&e.source===lpad.contentWindow){
+      if(m.padready)toPad({open:1});
+      else if(m.picking!==undefined){picking=!!m.picking;dock.classList.toggle('nosecret',!game||!game.secret||picking)}
+      else if(m.tx&&local){const p=players.get(local.pid);if(p){p.seen=now();if(frameReady)toFrame({rx:1,vid:p.pid,d:m.d})}}
+      return;
+    }
     if(!m||!m.hubmsg||!frame||e.source!==frame.contentWindow)return;
     if(m.ready){
       frameReady=true;
       players.forEach(p=>{if(!p.gone)toFrame({open:1,vid:p.pid})});
-      broadcast(screenMsg());
+      broadcast(screenMsg());showDock();
     }else if(m.tx){
       const p=players.get(m.vid);if(!p||p.gone)return;
       const c=game&&game.fast&&p.fast&&p.fast.open?p.fast:p.rel;

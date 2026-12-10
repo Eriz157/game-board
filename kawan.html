@@ -9,6 +9,7 @@
 <script src="connui.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="hubshim.js"></script>
+<script src="seatpick.js"></script>
 <script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <script src="kawan-engine.js"></script>
 <style>
@@ -169,6 +170,8 @@ function runPad(){
   const st={l:0,r:0,j:0};
   let conn=null,peer=null,seq=0,timer=null,lastHeard=0,ping=null;
   const send=m=>{if(conn&&conn.open)conn.send(m)};
+  let padLobby=true;
+  const SP=SeatPick.pad({names:PNAMES,colors:COLORS,send,canChange:()=>padLobby});
   const sendInput=()=>send({t:'i',s:++seq,l:st.l,r:st.r,j:st.j});
   const buzz=v=>{if(navigator.vibrate)navigator.vibrate(v)};
 
@@ -208,9 +211,10 @@ function runPad(){
       c.on('open',()=>{ConnUI.stage(3);lastHeard=performance.now();send({t:'join',cid});sendInput()});
       c.on('data',m=>{
         lastHeard=performance.now();
-        if(m.t==='seat'){ConnUI.done();$('#pad').style.setProperty('--c',COLORS[m.seat]);$('#who').textContent='P'+(m.seat+1)+' · '+PNAMES[m.seat]}
+        if(SP.msg(m))return;
+        if(m.t==='seat'){ConnUI.done();SP.seated();$('#pad').style.setProperty('--c',COLORS[m.seat]);$('#who').textContent='P'+(m.seat+1)+' · '+PNAMES[m.seat]}
         else if(m.t==='full'){ConnUI.done();$('#who').textContent='Ruang penuh atau sedang main'}
-        else if(m.t==='st'){$('#pstart').classList.toggle('hide',!m.canStart);$('#info').textContent=m.msg+(ping!=null?' · '+ping+' ms':'')}
+        else if(m.t==='st'){padLobby=!!m.lobby;$('#pstart').classList.toggle('hide',!m.canStart);$('#info').textContent=m.msg+(ping!=null?' · '+ping+' ms':'')}
         else if(m.t==='pong')ping=Math.round(performance.now()-m.ts);
         else if(m.t==='hit')buzz([70,40,140]);
       });
@@ -230,6 +234,7 @@ function runHost(){
   $('#host').classList.remove('hide');
   const {T,COLS,ROWS,LEVELS,create}=Kawan, W=COLS*T, H=ROWS*T;
   const seats=PNAMES.map(()=>({type:null,conn:null,cid:null,seq:0,seen:0,input:{l:0,r:0,j:0}}));
+  const SPH=SeatPick.host({seats,canSit:()=>mode==='lobby',sit:(cn,cid,i)=>join(cn,cid,i),canStand:()=>mode==='lobby',stand:i=>free(i),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):s.type==='key'?'Keyboard':'Bot'});
   let selected=0,G=null,roster=[],mode='lobby',parts=[],texts=[],banner=0,winT=0,deaths=0,total=0,shake=0,clock=0,preview=null,backdrop=null,muted=false;
 
   /* ---------- suara ---------- */
@@ -249,6 +254,7 @@ function runHost(){
   const canStart=()=>mode==='lobby'&&joined().length>=2;
   let seatCache='';
   function ui(){
+    SPH.refresh();
     const key=seats.map(s=>s.type||'-').join();
     if(key!==seatCache){
       seatCache=key;$('#seats').innerHTML='';
@@ -291,10 +297,9 @@ function runHost(){
 
   /* ---------- jaringan & keyboard ---------- */
   function free(i){Object.assign(seats[i],{type:null,conn:null,cid:null,seq:0,input:{l:0,r:0,j:0}});ui()}
-  function join(conn,cid){
+  function join(conn,cid,want){
     let i=seats.findIndex(s=>s.cid===cid);
-    if(i<0&&mode==='lobby')i=seats.findIndex(s=>!s.type);
-    if(i<0){conn.send({t:'full'});return}
+    if(i<0){if(want===undefined){SPH.wait(conn,cid);return}i=want}
     const old=seats[i].conn;
     Object.assign(seats[i],{type:'phone',conn,cid,seq:0,seen:performance.now()});
     if(old&&old!==conn)old.close();
@@ -318,13 +323,14 @@ function runHost(){
       c.on('data',m=>{
         if(!m)return;
         if(m.t==='join'){join(c,String(m.cid));return}
+        if(SPH.msg(c,m))return;
         const s=seats.find(s=>s.conn===c);if(!s)return;
         s.seen=performance.now();
         if(m.t==='i'&&m.s>s.seq){s.seq=m.s;s.input={l:m.l?1:0,r:m.r?1:0,j:+m.j||0}}
         else if(m.t==='ping')c.send({t:'pong',ts:m.ts});
         else if(m.t==='start')start();
       });
-      c.on('close',()=>{const i=seats.findIndex(s=>s.conn===c);if(i>=0&&mode==='lobby')free(i)});
+      c.on('close',()=>{SPH.drop(c);const i=seats.findIndex(s=>s.conn===c);if(i>=0&&mode==='lobby')free(i)});
     });
     peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
     peer.on('error',e=>{if(!link)$('#netinfo').textContent='Koneksi gagal ('+e.type+'). Muat ulang halaman.'});
@@ -335,7 +341,7 @@ function runHost(){
       if(s.type!=='phone')return;
       if(now-s.seen>1200){s.input.l=s.input.r=0}
       if(mode==='lobby'&&now-s.seen>8000){free(i);return}
-      if(s.conn.open)s.conn.send({t:'st',canStart:canStart(),msg:mode==='lobby'?'Menunggu mulai':mode==='end'?'Tamat! Hebat!':'Level '+(selected+1)});
+      if(s.conn.open)s.conn.send({t:'st',lobby:mode==='lobby',canStart:canStart(),msg:mode==='lobby'?'Menunggu mulai':mode==='end'?'Tamat! Hebat!':'Level '+(selected+1)});
     });
   },300);
   const KEYS={ArrowLeft:[0,'l'],ArrowRight:[0,'r'],ArrowUp:[0,'j'],KeyA:[1,'l'],KeyD:[1,'r'],KeyW:[1,'j'],KeyF:[2,'l'],KeyH:[2,'r'],KeyT:[2,'j'],KeyJ:[3,'l'],KeyL:[3,'r'],KeyI:[3,'j']};

@@ -9,6 +9,7 @@
 <script src="connui.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="hubshim.js"></script>
+<script src="seatpick.js"></script>
 <script>if(!/[?&]room=/.test(location.search))document.write('<script src="lib/qrcode.js"><\/script>')</script>
 <script src="ludo-engine.js"></script>
 <style>
@@ -286,6 +287,7 @@ function runPad(){
   let conn=null,peer=null,seat=-1,S=null,timer=null,lastHeard=0,armed=null,flow=null,sent=0;
   const cards=[];
   const send=m=>{if(conn&&conn.open)conn.send(m)};
+  const SP=SeatPick.pad({names:NAMES,colors:HEX,send,canChange:()=>!(S&&S.playing)});
   const buzz=v=>{if(navigator.vibrate)navigator.vibrate(v)};
   const myTurn=()=>S&&S.playing&&S.turn===seat&&S.winner<0;
   const canAct=()=>myTurn()&&!S.busy&&sent!==S.v+1;
@@ -482,7 +484,8 @@ function runPad(){
       c.on('open',()=>{ConnUI.stage(3);lastHeard=performance.now();sent=0;send({t:'join',cid})});
       c.on('data',m=>{
         lastHeard=performance.now();
-        if(m.t==='seat'){ConnUI.done();seat=m.seat;$('#pad').style.setProperty('--c',HEX[seat]);$('#who').textContent=NAMES[seat]}
+        if(SP.msg(m))return;
+        if(m.t==='seat'){ConnUI.done();SP.seated();seat=m.seat;$('#pad').style.setProperty('--c',HEX[seat]);$('#who').textContent=NAMES[seat]}
         else if(m.t==='full'){ConnUI.done();$('#who').textContent='Ruang penuh'}
         else if(m.t==='state'){
           const turnStarted=(!S||S.turn!==m.turn)&&m.playing&&m.turn===seat;
@@ -517,6 +520,7 @@ function runPad(){
 function runHost(){
   $('#host').classList.remove('hide');
   const seats=NAMES.map(()=>({type:null,conn:null,cid:null,seen:0,gone:false}));
+  const SPH=SeatPick.host({seats,canSit:c=>!playing||G.active[c],sit:(cn,cid,c)=>join(cn,cid,c),canStand:()=>!playing,stand:c=>free(c),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):'Bot'});
   let G=null,playing=false,busy=false,epoch=0,status='',lastDice=6,botTimer=null,muted=false;
   let ranked=[],vis,shield,frozen,mirror,held,anim={},fx=[],shake=0,highlight=null,clock=0,turnShown=-1;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -796,6 +800,7 @@ function runHost(){
 
   /* ---------- lobi ---------- */
   function lobbyUI(){
+    SPH.refresh();
     $('#seats').innerHTML=seats.map((s,c)=>`<div class="seat ${s.type||$('#bots').checked?'on':''}" style="--c:${HEX[c]}">${NAMES[c]}<small>${s.type==='phone'?'📱 HP tersambung':$('#bots').checked?'🤖 Bot':'Menunggu…'}</small></div>`).join('');
     $('#start').disabled=!canStart();
     $('#start').textContent=!canStart()?'Butuh 2 pemain (atau pakai bot)':joined()?'MULAI':'TONTON DEMO BOT';
@@ -826,10 +831,9 @@ function runHost(){
 
   /* ---------- jaringan ---------- */
   function free(c){Object.assign(seats[c],{type:null,conn:null,cid:null,gone:false});if(!playing)lobbyUI()}
-  function join(conn,cid){
+  function join(conn,cid,want){
     let c=seats.findIndex(s=>s.cid===cid);
-    if(c<0)c=[0,2,1,3].find(k=>!seats[k].type&&(!playing||G.active[k]))??-1;
-    if(c<0){conn.send({t:'full'});return}
+    if(c<0){if(want===undefined){SPH.wait(conn,cid);return}c=want}
     const old=seats[c].conn;
     Object.assign(seats[c],{type:'phone',conn,cid,seen:performance.now(),gone:false});
     if(old&&old!==conn)old.close();
@@ -852,6 +856,7 @@ function runHost(){
       conn.on('data',m=>{
         if(!m)return;
         if(m.t==='join'){join(conn,String(m.cid));return}
+        if(SPH.msg(conn,m))return;
         const c=seats.findIndex(s=>s.conn===conn);if(c<0)return;
         const s=seats[c];s.seen=performance.now();
         if(s.gone){s.gone=false;clearTimeout(botTimer);panels();schedule()}
@@ -860,7 +865,7 @@ function runHost(){
         else if(m.t==='sel'){if(playing&&G.turn===c||m.p&&m.p.color===c)highlight=m.p}
         else if(['roll','move','use'].includes(m.t)){if(!playing||m.v!==G.v||!perform(c,m)){conn.send({t:'reject'});conn.send(stateFor(c))}}
       });
-      conn.on('close',()=>{const c=seats.findIndex(s=>s.conn===conn);if(c<0)return;if(playing){seats[c].gone=true;panels();schedule()}else free(c)});
+      conn.on('close',()=>{SPH.drop(conn);const c=seats.findIndex(s=>s.conn===conn);if(c<0)return;if(playing){seats[c].gone=true;panels();schedule()}else free(c)});
     });
     peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
     peer.on('error',e=>{if(!link)$('#netinfo').textContent='Koneksi gagal ('+e.type+'). Muat ulang halaman.'});
