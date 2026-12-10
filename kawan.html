@@ -57,6 +57,10 @@ h1{font-size:40px;line-height:1;font-weight:800;color:#6a4cff}
 .key small{font-size:16px;margin-top:8px}
 #bj{background:color-mix(in srgb,var(--c) 30%,#2a2459)}
 .key.down{background:var(--c);color:#171433;transform:translateY(5px);box-shadow:0 3px 0 #0006}
+@media(orientation:landscape) and (max-height:520px){
+.key{font-size:42px;border-radius:24px}.key small{font-size:13px;margin-top:4px}
+#who{font-size:18px}
+}
 </style>
 </head>
 <body>
@@ -84,6 +88,7 @@ h1{font-size:40px;line-height:1;font-weight:800;color:#6a4cff}
           <div id="qr"></div>
           <div id="code">-----</div>
           <div class="muted" id="netinfo">Menyiapkan koneksi…</div>
+          <a class="btn" href="index.html" style="display:inline-block;margin-top:8px;background:#efedfb;color:#241a50">← Kembali ke menu</a>
           <button class="btn hide" id="copy" style="background:#efedfb;margin-top:6px">Salin link stik</button>
         </div>
         <div>

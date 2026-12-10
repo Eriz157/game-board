@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cek Sambungan MainBareng</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;background:#1b1040;color:#fff;margin:0;padding:18px;max-width:560px;margin:auto}
+h1{font-size:22px;margin:0 0 6px}p{opacity:.8;font-size:14px;line-height:1.4;margin:6px 0 14px}
+button{font:inherit;font-weight:800;font-size:20px;border:0;border-radius:16px;padding:10px 34px;background:#ffd23f;color:#2a2166}
+.r{display:flex;gap:10px;align-items:flex-start;background:#ffffff14;border-radius:14px;padding:10px 12px;margin-top:8px}
+.r b{display:block}.r small{opacity:.75;display:block;margin-top:2px;font-size:12.5px}
+.t{margin-left:auto;font-weight:800;white-space:nowrap}.ok .t{color:#7dff9a}.slow .t{color:#ffd23f}.bad .t{color:#ff8a8a}
+pre{white-space:pre-wrap;background:#0006;border-radius:12px;padding:10px;font-size:12px}
+</style></head><body>
+<h1>Cek sambungan MainBareng</h1>
+<p>Buka halaman ini di HP yang lambat (pakai Wi-Fi yang sama dengan laptop), tekan Mulai, tunggu sampai selesai (sekitar 20 detik), lalu foto layarnya.</p>
+<button id="go">Mulai</button>
+<div id="out"></div>
+<pre id="sum"></pre>
+<script>
+const $=s=>document.querySelector(s),out=$('#out');
+const rows={};
+function row(id,title,note){const d=document.createElement('div');d.className='r';d.innerHTML=`<div><b>${title}</b><small>${note}</small></div><div class="t">…</div>`;out.append(d);rows[id]=d}
+function done(id,ms,verdict,extra){const d=rows[id];d.className='r '+verdict;d.querySelector('.t').textContent=ms==null?'GAGAL':(ms/1000).toFixed(1)+' dtk';if(extra)d.querySelector('small').textContent=extra}
+const grade=(ms,a,b)=>ms==null?'bad':ms<a?'ok':ms<b?'slow':'bad';
+const timeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('waktu habis')),ms))]);
+async function test(id,fn,a,b){const t=performance.now();try{const extra=await timeout(fn(),12000);const ms=performance.now()-t;done(id,ms,grade(ms,a,b),extra)}catch(e){done(id,null,'bad',String(e.message||e))}}
+$('#go').onclick=async()=>{
+  $('#go').disabled=true;out.innerHTML='';$('#sum').textContent='';
+  row('http','1. Mengambil halaman dari GitHub Pages','Kecepatan internet dasar HP');
+  row('broker','2. Server perantara PeerJS (HTTP)','Dipakai untuk mencari laptop');
+  row('ws','3. Server perantara PeerJS (WebSocket)','Dipakai saat HP mencari ruang');
+  row('stun','4. Mencari jalur langsung (STUN)','Kalau lambat/gagal, jalur HP ke laptop sulit terbentuk');
+  row('font','5. Google Fonts','Hanya untuk tampilan huruf');
+  await test('http',async()=>{const r=await fetch('lib/peerjs.min.js?x='+Date.now(),{cache:'no-store'});await r.arrayBuffer();return 'Mengunduh pustaka 93 KB'},1.5e3,4e3);
+  await test('broker',async()=>{const r=await fetch('https://0.peerjs.com/peerjs/id?ts='+Date.now());return 'ID: '+(await r.text()).slice(0,12)},1.5e3,4e3);
+  await test('ws',()=>new Promise((res,rej)=>{const w=new WebSocket('wss://0.peerjs.com/peerjs?key=peerjs&id=diag'+Math.random().toString(36).slice(2,9)+'&token='+Math.random().toString(36).slice(2));w.onmessage=e=>{w.close();res('Server membalas')};w.onerror=()=>rej(new Error('tidak bisa tersambung'));w.onclose=e=>{if(e.code!==1005&&e.code!==1000)rej(new Error('ditutup kode '+e.code))}}),2e3,5e3);
+  await test('stun',()=>new Promise((res,rej)=>{
+    const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),types={};
+    pc.createDataChannel('x');
+    pc.onicecandidate=e=>{if(!e.candidate){pc.close();return}const m=/ typ (\w+)/.exec(e.candidate.candidate);if(m){types[m[1]]=(types[m[1]]||0)+1;if(m[1]==='srflx'){pc.close();res('Kandidat: '+JSON.stringify(types))}}};
+    pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')rej(new Error('tidak ada jalur publik. Kandidat: '+JSON.stringify(types)))};
+    pc.createOffer().then(o=>pc.setLocalDescription(o));
+  }),2e3,5e3);
+  await test('font',async()=>{await fetch('https://fonts.googleapis.com/css2?family=Baloo+2&display=swap',{mode:'no-cors'});return 'Terjangkau'},1.5e3,4e3);
+  const lines=[...document.querySelectorAll('.r')].map(d=>d.querySelector('b').textContent+': '+d.querySelector('.t').textContent);
+  $('#sum').textContent='Ringkasan\n'+lines.join('\n')+'\n\nBrowser: '+navigator.userAgent.slice(0,90)+'\nJaringan: '+((navigator.connection&&navigator.connection.effectiveType)||'?');
+  $('#go').disabled=false;$('#go').textContent='Ulangi';
+};
+</script></body></html>

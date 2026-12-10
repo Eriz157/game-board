@@ -78,6 +78,16 @@ label{display:flex;gap:8px;align-items:center;font-weight:700;margin:4px 0}
 label input{width:18px;height:18px}
 .go{width:100%;background:linear-gradient(90deg,#ff3d4a,#ff9d00);color:#fff;border-radius:18px;padding:8px;font-size:23px;font-weight:800;box-shadow:0 6px 0 #b8431a;margin-top:8px}
 .go:disabled{background:#c9c6dd;box-shadow:none}
+.man h4{margin:12px 0 6px;font-size:15px}.man h4:first-child{margin-top:0}
+.man ul{padding-left:18px;font-size:13.5px;line-height:1.4}.man li{margin-bottom:4px}
+.mrow{display:flex;gap:10px;align-items:center;background:#ffffff14;border-radius:12px;padding:6px 9px;margin-bottom:5px}
+#manual .mrow{background:#f1ecff}
+.mrow b{display:block;font-size:14px;line-height:1.15}.mrow small{display:block;font-size:12.5px;opacity:.85;line-height:1.3}
+.mrow .mi{font-size:26px;width:36px;text-align:center;flex:none}
+#manual{position:fixed;inset:0;z-index:20;background:#0d0724dd;backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:14px}
+#manual .sheetbox{width:min(680px,100%);max-height:100%;overflow:auto}
+#manual .mh{display:flex;align-items:center;gap:10px;margin-bottom:10px}#manual .mh h2{margin-right:auto;font-size:22px}
+#gbtn{width:62px;height:62px;border-radius:50%;font-size:28px;background:#ffffff1f;border:3px solid #ffffff44;flex:none}
 #items{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
 #items div{background:#f1ecff;border-radius:12px;text-align:center;font-size:11px;font-weight:700;padding:4px 2px;line-height:1.15}
 #items div b{display:block;font-size:22px}
@@ -126,6 +136,19 @@ label input{width:18px;height:18px}
 .swatch{display:block;width:100%;border-radius:18px;border:3px solid #fff3;background:var(--c);padding:14px;font-size:22px;font-weight:800;margin-bottom:10px}
 #tele{width:100%;aspect-ratio:1;display:block;border-radius:14px;touch-action:manipulation}
 @media(max-height:640px){.pc{min-height:60px}#pdie{width:100px;height:100px}}
+@media(orientation:landscape) and (max-height:520px){
+#pad{max-width:none;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto auto;column-gap:14px;row-gap:6px;padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#ptop{grid-column:1/-1;padding:3px 12px}
+#pieces{grid-column:1;grid-row:2;align-content:center}
+.pc{min-height:60px;padding:5px 8px}
+#dock{grid-column:2;grid-row:2;gap:14px;flex-wrap:wrap}
+#pdie{width:min(34vh,112px);height:min(34vh,112px)}
+#bag{width:64px;height:64px;font-size:28px}
+#gbtn{width:52px;height:52px;font-size:24px}
+#hint{grid-column:1/-1;grid-row:3;min-height:0;font-size:13px}
+#pstart{grid-column:1/-1;grid-row:4}
+#panel{max-height:100%;border-radius:18px 18px 0 0}
+}
 </style>
 </head>
 <body>
@@ -134,6 +157,7 @@ label input{width:18px;height:18px}
   <header>
     <a class="btn" href="index.html">⌂ Beranda</a>
     <div class="logo">LUDO CHAOS</div>
+    <button class="btn" id="bGuide">📖 Panduan</button>
     <button class="btn" id="bLobby">☰ Menu</button>
     <button class="btn" id="bSound">🔊</button>
     <button class="btn" id="bFull">⛶</button>
@@ -155,6 +179,7 @@ label input{width:18px;height:18px}
         <div id="qr"></div>
         <div id="code">-----</div>
         <div class="muted" id="netinfo">Menyiapkan koneksi…</div>
+        <a class="btn" href="index.html" style="display:inline-block;margin-top:8px;background:#efedfb">← Kembali ke menu</a>
         <button class="btn hide" id="copy" style="background:#efedfb;margin-top:6px">Salin link konsol</button>
       </div>
       <div>
@@ -163,8 +188,8 @@ label input{width:18px;height:18px}
         <label><input type="checkbox" id="bots"> Isi kursi kosong dengan bot</label>
         <label><input type="checkbox" id="quick"> Mode cepat: 1 bidak langsung di luar</label>
         <button class="go" id="start" disabled>Menunggu pemain</button>
-        <div id="items"></div>
-        <p class="muted" style="margin-top:8px">Mendarat di <b>⭐ bintang</b> atau <b>check point terakhirmu</b> memberi mystery box.</p>
+        <button class="btn" id="bGuide2" style="background:#efedfb;margin-top:12px">📖 Panduan mystery box dan aturan</button>
+        <p class="muted" style="margin-top:8px">Mendarat di <b>⭐ bintang</b> memberi mystery box. Bidak yang finis juga memberi 1 mystery box.</p>
       </div>
     </div>
   </div>
@@ -176,6 +201,7 @@ label input{width:18px;height:18px}
   <div id="pieces"></div>
   <div id="dock">
     <div id="rollbox" class="hide"><button class="die" id="pdie" aria-label="Lempar dadu"></button></div>
+    <button id="gbtn" aria-label="Panduan">📖</button>
     <button id="bag" aria-label="Inventory mystery box">🎒<span>0</span></button>
   </div>
   <div id="hint"></div>
@@ -220,8 +246,6 @@ function drawBoard(c){
   });
   for(let k=0;k<4;k++)for(let n=0;n<5;n++){const[x,y]=LANE[k](n);c.fillStyle=HEX[k];c.fillRect(x*50,y*50,50,50);c.strokeRect(x*50,y*50,50,50)}
   for(const a of START.map((_,k)=>STARS[0]+13*k)){const p=mid(TRACK[a]);star(c,p.x,p.y,18,'#fff6cf','#6a6488')}
-  /* tanda check point terakhir tiap warna */
-  for(let k=0;k<4;k++){const p=mid(TRACK[absOf(k,39)]);c.fillStyle=HEX[k];c.beginPath();c.arc(p.x+14,p.y-14,10,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke();c.fillStyle='#fff';c.font='800 14px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('?',p.x+14,p.y-13)}
   /* markas */
   BASE.forEach(([bx,by],k)=>{
     const x=bx*50,y=by*50,g=c.createLinearGradient(x,y,x+300,y+300);g.addColorStop(0,HEX[k]);g.addColorStop(1,DEEP[k]);
@@ -242,6 +266,18 @@ function setDie(el,n){
 const cardHTML=(key,who,extra='')=>{const it=ITEMS[key];return `<div class="card"><div class="tag">${who}</div><div class="ic">${it.icon}</div><h3>${it.name}</h3><p>${it.desc}</p>${extra}</div>`};
 
 /* ================= KONSOL HP ================= */
+function manualHTML(){
+  return `<div class="man"><h4>Aturan</h4><ul>
+  <li>Butuh angka <b>6</b> untuk mengeluarkan bidak dari markas. Setiap angka 6 memberi giliran lagi.</li>
+  <li>Menginjak bidak lawan di petak biasa membuatnya pulang ke markas. Petak <b>bintang</b> dan petak awal warna adalah zona aman.</li>
+  <li>Mendarat di petak <b>⭐ bintang</b> memberi 1 mystery box.</li>
+  <li>Setiap bidak yang sampai <b>finis</b> memberi 1 mystery box (kecuali bidak terakhir).</li>
+  <li>Permainan terus berjalan setelah ada pemenang, untuk mencari juara 2 dan 3. Pemain terakhir yang tersisa kalah.</li>
+  <li>Kalau semua bidakmu masih di markas, peluang dapat angka 6 naik setiap lemparan yang gagal.</li>
+  </ul><h4>Isi mystery box</h4>
+  ${KEYS.map(k=>`<div class="mrow"><span class="mi">${ITEMS[k].icon}</span><div><b>${ITEMS[k].name}</b><small>${ITEMS[k].desc}</small></div></div>`).join('')}
+  </div>`;
+}
 function runPad(){
   $('#pad').classList.remove('hide');
   let cid;
@@ -271,7 +307,8 @@ function runPad(){
   function render(){
     if(seat<0||!S)return;
     const turn=myTurn(),act_=canAct();
-    $('#pmsg').textContent=!S.playing?'Menunggu mulai':S.winner>=0?(S.winner===seat?'KAMU MENANG! 🏆':NAMES[S.winner]+' menang'):
+    const myRank=(S.order||[]).indexOf(seat);
+    $('#pmsg').textContent=!S.playing?'Menunggu mulai':S.winner>=0?(S.winner===seat?'KAMU MENANG! 🏆':myRank>=0?'Kamu juara '+(myRank+1):NAMES[S.winner]+' menang'):myRank>=0?'Kamu juara '+(myRank+1)+' 🏅 · menonton':
       turn?(S.status||'Giliranmu!'):'Giliran '+NAMES[S.turn]+(S.status?' · '+S.status:'');
     $('#pstart').classList.toggle('hide',!S.canStart);
     /* empat bidak selalu tampil */
@@ -341,6 +378,7 @@ function runPad(){
   }
   function renderSheet(){
     const panel=$('#panel'),top=panel.scrollTop;panel.innerHTML='';
+    if(flow&&flow.mode==='guide'){const d=document.createElement('div');d.className='phead';d.innerHTML='<h3>Panduan</h3>';const x=document.createElement('button');x.className='btn';x.textContent='✕';x.onclick=()=>{closeSheet();render()};d.append(x);panel.append(d);panel.insertAdjacentHTML('beforeend',manualHTML());return}
     const head=(title,back)=>{
       const d=document.createElement('div');d.className='phead';d.innerHTML=`<h3>${title}</h3>`;
       if(back){const b=document.createElement('button');b.className='btn';b.textContent='← Kembali';b.onclick=()=>{armed=null;preview(null);openList()};d.append(b)}
@@ -348,7 +386,7 @@ function runPad(){
     };
     if(flow.mode==='list'){
       head('Mystery box milikmu',false);
-      if(!S.inv.length)panel.insertAdjacentHTML('beforeend','<p style="opacity:.8;padding:8px">Masih kosong. Mendaratlah di ⭐ bintang atau check point terakhirmu.</p>');
+      if(!S.inv.length)panel.insertAdjacentHTML('beforeend','<p style="opacity:.8;padding:8px">Masih kosong. Mendaratlah di ⭐ bintang, atau bawa satu bidak sampai finis.</p>');
       S.inv.forEach((key,slot)=>{
         const it=ITEMS[key],ok=canUse()&&S.usable[slot];
         const b=document.createElement('button');b.className='item';b.disabled=!ok;
@@ -422,6 +460,7 @@ function runPad(){
     el.querySelector('button').onclick=()=>{cards.shift();showCard()};
   }
 
+  $('#gbtn').onclick=()=>{armed=null;flow={mode:'guide'};$('#sheet').classList.remove('hide');renderSheet()};
   $('#bag').onclick=()=>{if(S)openList()};
   $('#pdie').onclick=()=>{
     if(!canUse())return;
@@ -479,7 +518,7 @@ function runHost(){
   $('#host').classList.remove('hide');
   const seats=NAMES.map(()=>({type:null,conn:null,cid:null,seen:0,gone:false}));
   let G=null,playing=false,busy=false,epoch=0,status='',lastDice=6,botTimer=null,muted=false;
-  let vis,shield,frozen,mirror,held,anim={},fx=[],shake=0,highlight=null,clock=0,turnShown=-1;
+  let ranked=[],vis,shield,frozen,mirror,held,anim={},fx=[],shake=0,highlight=null,clock=0,turnShown=-1;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
   /* ---------- suara ---------- */
@@ -549,7 +588,7 @@ function runHost(){
       el.classList.toggle('turn',playing&&turnShown===c);
       const kind=s.type==='phone'?(s.gone?'📵 terputus, dibantu bot':'📱 '+(window.HubName&&HubName(s.cid)||'HP')):on?'🤖 Bot':'Kosong';
       const done=playing&&G.active[c]?vis[c].filter(r=>r===FINISH).length:0;
-      const html=`<b>${NAMES[c]}</b><div class="meta">${kind}</div>`+(playing&&G.active[c]?`<div class="row"><span>🏁 ${done}/4</span><span>🎒 ${held[c].length}</span>${frozen[c]?'<span>❄️ beku</span>':''}${mirror[c]?'<span>🪞 terkutuk</span>':''}</div><div class="bag">${held[c].map(k=>`<span>${ITEMS[k].icon} ${ITEMS[k].name}</span>`).join('')}</div>`:'');
+      const html=`<b>${NAMES[c]}</b><div class="meta">${kind}</div>`+(playing&&G.active[c]?`<div class="row">${ranked.includes(c)?`<span style="font-weight:800">${['🥇','🥈','🥉','🎖️'][ranked.indexOf(c)]} Juara ${ranked.indexOf(c)+1}</span>`:''}<span>🏁 ${done}/4</span><span>🎒 ${held[c].length}</span>${frozen[c]?'<span>❄️ beku</span>':''}${mirror[c]?'<span>🪞 terkutuk</span>':''}</div><div class="bag">${held[c].map(k=>`<span>${ITEMS[k].icon} ${ITEMS[k].name}</span>`).join('')}</div>`:'');
       if(el.dataset.html!==html){
         el.dataset.html=html;
         const die=el.querySelector('.die')||Object.assign(document.createElement('div'),{className:'die'});
@@ -669,7 +708,7 @@ function runHost(){
         case 'turn':
           turnShown=e.color;shield[e.color]=[false,false,false,false];status='';highlight=null;
           say('Giliran '+NAMES[e.color],e.color);panels();push();await wait(350);break;
-        case 'roll':await rollAnim(e.color,e.value,ep);status='Dadu '+e.value;frozen[e.color]=false;break;
+        case 'roll':await rollAnim(e.color,e.value,ep);status='Dadu '+e.value;frozen[e.color]=false;if(e.boost&&e.value===6)floatText('Peluang 6 terbayar!',375,430,'#ffd33d',40);break;
         case 'move':{
           highlight=null;
           const next=G.events[0];
@@ -689,8 +728,12 @@ function runHost(){
           break;
         }
         case 'noMove':say(`${NAMES[e.color]} tidak bisa jalan`,e.color);floatText('Tidak ada langkah',375,375,'#ddd',36);mirror[e.color]=false;await wait(900);break;
-        case 'threeSix':floatText('Tiga kali 6, hangus!',375,375,'#ff8a8a',40);say('Tiga kali angka 6, giliran hangus',e.color);beep(200,.6,'sawtooth',.1,.5);await wait(1200);break;
         case 'again':status='Main lagi!';say(NAMES[e.color]+' dapat giliran tambahan',e.color);await wait(250);break;
+        case 'rank':{
+          ranked.push(e.color);const mm=['🥇','🥈','🥉','🎖️'][e.place-1];
+          burst(375,375,HEX[e.color],90,520);chime([523,659,784,1046,1318]);
+          floatText(`${mm} JUARA ${e.place}!`,375,330,HEX[e.color],62);
+          say(`${NAMES[e.color]} juara ${e.place}! Permainan lanjut untuk yang lain`,e.color);panels();await wait(1700);break}
         case 'win':finish(e);break;
       }
       panels();
@@ -710,8 +753,8 @@ function runHost(){
   function finish(e){
     chime([523,659,784,1046,784,1046,1318]);
     for(let k=0;k<14;k++)setTimeout(()=>burst(Math.random()*750,Math.random()*500,HEX[Math.random()*4|0],40,380),k*220);
-    const medal=['🥇','🥈','🥉','🎖️'];
-    $('#winner .sheetbox').innerHTML=`<div style="font-size:80px;line-height:1">🏆</div><h1 style="color:${DEEP[e.color]}">${NAMES[e.color]} MENANG!</h1><ul>${e.ranking.map((c,k)=>`<li style="color:${DEEP[c]}">${medal[k]} ${NAMES[c]}</li>`).join('')}</ul><button class="go">Kembali ke menu</button>`;
+    const medal=['🥇','🥈','🥉','🎖️'],last=e.ranking.length-1;
+    $('#winner .sheetbox').innerHTML=`<div style="font-size:80px;line-height:1">🏆</div><h1 style="color:${DEEP[e.color]}">${NAMES[e.color]} MENANG!</h1><ul>${e.ranking.map((c,k)=>`<li style="color:${DEEP[c]}">${medal[k]} Juara ${k+1}: ${NAMES[c]}${k===last&&last>=1?' (kalah)':''}</li>`).join('')}</ul><button class="go">Kembali ke menu</button><a class="btn" href="index.html" style="display:block;margin-top:8px;background:#efedfb;text-align:center">← Ke menu utama</a>`;
     setTimeout(()=>{if(G&&G.phase==='over')$('#winner').classList.remove('hide')},1800);
     $('#winner button').onclick=lobby;
   }
@@ -746,7 +789,7 @@ function runHost(){
     if(!playing)return{t:'state',playing:false,canStart:canStart(),turn:-1,winner:-1,phase:'',v:0,busy:false,dice:0,inv:[],usable:[],targets:[],legal:[],active:[],pieces:NAMES.map(()=>[0,1,2,3].map(()=>({r:-1})))};
     const mine=G.turn===c&&!busy;
     return{t:'state',playing:true,canStart:false,turn:busy&&turnShown>=0?turnShown:G.turn,phase:G.phase,dice:G.dice,lastDice,v:G.v,busy,status,
-      winner:busy?-1:G.winner,active:G.active,pieces:G.pieces,inv:busy?held[c]:G.inv[c],
+      winner:busy?-1:G.winner,order:ranked.slice(),active:G.active,pieces:G.pieces,inv:busy?held[c]:G.inv[c],
       usable:G.inv[c].map(k=>mine&&G.usable(c,k)),targets:G.inv[c].map(k=>mine?G.targets(c,k):null),legal:mine?G.legal(c):[]};
   }
   function push(){seats.forEach((s,c)=>{if(s.type==='phone'&&s.conn&&s.conn.open)s.conn.send(stateFor(c))})}
@@ -758,10 +801,11 @@ function runHost(){
     $('#start').textContent=!canStart()?'Butuh 2 pemain (atau pakai bot)':joined()?'MULAI':'TONTON DEMO BOT';
     panels();push();
   }
-  $('#items').innerHTML=KEYS.map(k=>`<div title="${ITEMS[k].desc}"><b>${ITEMS[k].icon}</b>${ITEMS[k].name}</div>`).join('');
+  const openManual=()=>{if($('#manual'))return;const d=document.createElement('div');d.id='manual';d.innerHTML='<div class="sheetbox"><div class="mh"><h2>Panduan</h2><button class="btn" id="mclose">✕ Tutup</button></div>'+manualHTML()+'</div>';document.body.append(d);const cl=()=>d.remove();$('#mclose').onclick=cl;d.onclick=e=>{if(e.target===d)cl()}};
+  $('#bGuide').onclick=e=>{openManual();e.target.blur()};$('#bGuide2').onclick=openManual;
   function reset(){
     epoch++;clearTimeout(botTimer);anim={};fx=[];highlight=null;busy=false;status='';turnShown=-1;
-    vis=NAMES.map(()=>[-1,-1,-1,-1]);shield=NAMES.map(()=>[false,false,false,false]);frozen=[false,false,false,false];mirror=[false,false,false,false];held=[[],[],[],[]];
+    vis=NAMES.map(()=>[-1,-1,-1,-1]);shield=NAMES.map(()=>[false,false,false,false]);frozen=[false,false,false,false];mirror=[false,false,false,false];held=[[],[],[],[]];ranked=[];
     $('#winner').classList.add('hide');$('#reveal').classList.add('hide');$('#bigdie').classList.add('hide');
   }
   function start(){

@@ -72,6 +72,15 @@ button.tile:hover,button.tile:focus-visible{transform:translateY(-6px) scale(1.0
 #gf{flex:1;min-height:0;width:100%;border:0;padding-bottom:env(safe-area-inset-bottom);background:#0d0724}
 #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#2a2166;border-radius:16px;padding:8px 18px;font-weight:800;z-index:70;white-space:nowrap}
 @media(max-width:760px){#room{flex-direction:column;text-align:center}#chips{justify-content:center}}
+@media(orientation:landscape) and (max-height:520px){
+#gwrap{flex-direction:row}
+#bar{flex-direction:column;width:calc(60px + env(safe-area-inset-left));padding:8px 4px 8px max(4px,env(safe-area-inset-left));justify-content:flex-start}
+#bar span{display:none}
+#bar button{padding:8px 4px;font-size:12px;line-height:1.2}
+#avs{grid-template-columns:repeat(12,1fr);width:min(620px,100%)}
+#me{font-size:52px}
+#setup,#wait{overflow:auto}
+}
 </style>
 </head>
 <body>

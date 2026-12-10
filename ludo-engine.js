@@ -4,7 +4,7 @@
 /* posisi bidak r: -1 = markas, 0..50 = lintasan, 51..55 = lorong warna, 56 = finis */
 const FINISH=56, START=[0,13,26,39], STARS=[8,21,34,47];
 const SAFE=new Set([...START,...STARS]);          // petak lintasan (mutlak) yang aman
-const BOX_REL=new Set([...STARS,39]);             // bintang + check point warna terakhir
+const BOX_REL=new Set(STARS);                     // hanya petak bintang memberi mystery box
 const COLORS=['Merah','Biru','Kuning','Hijau'];
 const ITEMS={
  sniper:{name:'Sniper',icon:'🎯',need:'opp',desc:'Tembak satu bidak lawan di luar markas, ia pulang ke markas. Tidak bisa jika lawan di zona aman (bintang atau petak warna) atau berperisai.'},
@@ -27,7 +27,7 @@ const ownArea=r=>r<=4||r>=44;
 
 function create(opt){
   const rng=opt.rng||Math.random;
-  const G={active:opt.active.slice(),turn:-1,phase:'roll',dice:0,sixes:0,v:0,events:[],winner:-1,ranking:[],turns:0};
+  const G={active:opt.active.slice(),turn:-1,phase:'roll',dice:0,sixes:0,v:0,events:[],winner:-1,ranking:[],turns:0,done:[false,false,false,false],order:[],miss:[0,0,0,0]};
   G.pieces=COLORS.map(()=>[0,1,2,3].map(()=>({r:-1,shield:false})));
   G.inv=COLORS.map(()=>[]);
   G.frozen=[null,null,null,null];G.mirror=[null,null,null,null];  // kutukan yang menunggu: {immune:[...]}
@@ -35,12 +35,12 @@ function create(opt){
   if(opt.quick)G.active.forEach((on,c)=>{if(on)G.pieces[c][0].r=0});
   const emit=e=>G.events.push(e);
   const P=(c,i)=>G.pieces[c][i];
-  const opponents=c=>[0,1,2,3].filter(o=>o!==c&&G.active[o]);
+  const opponents=c=>[0,1,2,3].filter(o=>o!==c&&G.active[o]&&!G.done[o]);
 
   function nextTurn(){
     if(G.phase==='over')return;
     for(let guard=0;guard<12;guard++){
-      do{G.turn=(G.turn+1)%4}while(!G.active[G.turn]);
+      do{G.turn=(G.turn+1)%4}while(!G.active[G.turn]||G.done[G.turn]);
       const c=G.turn;
       G.turns++;G.sixes=0;G.dice=0;G.phase='roll';
       G.pieces[c].forEach(p=>p.shield=false);
@@ -60,14 +60,19 @@ function create(opt){
     if(item==='golden')grant(c,depth+1);else G.inv[c].push(item);
   }
 
+  /* Pemain yang semua bidaknya finis masuk peringkat. Permainan jalan terus sampai tinggal satu pemain (yang kalah). */
   function checkWin(){
     if(G.phase==='over')return true;
-    const w=[0,1,2,3].find(c=>G.active[c]&&G.pieces[c].every(p=>p.r===FINISH));
-    if(w===undefined)return false;
-    const score=c=>G.pieces[c].reduce((a,p)=>a+(p.r===FINISH?1000:p.r),0);
-    G.phase='over';G.winner=w;
-    G.ranking=[0,1,2,3].filter(c=>G.active[c]).sort((a,b)=>(b===w)-(a===w)||score(b)-score(a));
-    emit({type:'win',color:w,ranking:G.ranking});
+    for(let c=0;c<4;c++){
+      if(!G.active[c]||G.done[c]||!G.pieces[c].every(p=>p.r===FINISH))continue;
+      G.done[c]=true;G.order.push(c);
+      emit({type:'rank',color:c,place:G.order.length});
+    }
+    const left=[0,1,2,3].filter(c=>G.active[c]&&!G.done[c]);
+    if(left.length>1)return false;
+    if(left.length===1){G.done[left[0]]=true;G.order.push(left[0])}
+    G.phase='over';G.winner=G.order[0];G.ranking=G.order.slice();
+    emit({type:'win',color:G.winner,ranking:G.ranking});
     return true;
   }
 
@@ -93,7 +98,7 @@ function create(opt){
       });
       if(BOX_REL.has(p.r))grant(c);
     }
-    if(p.r===FINISH){res.finished=true;emit({type:'finish',color:c,i})}
+    if(p.r===FINISH){res.finished=true;emit({type:'finish',color:c,i});if(!G.pieces[c].every(q=>q.r===FINISH))grant(c)}
     return res;
   }
 
@@ -112,15 +117,20 @@ function create(opt){
   }
   function endMove(extra){
     if(checkWin())return;
-    if(extra){G.phase='roll';G.dice=0;emit({type:'again',color:G.turn})}else nextTurn();
+    if(extra&&!G.done[G.turn]){G.phase='roll';G.dice=0;emit({type:'again',color:G.turn})}else nextTurn();
   }
   function roll(c,forced){
     if(G.phase!=='roll'||c!==G.turn)return false;
-    const d=forced||1+Math.floor(rng()*6);
+    /* semua bidak di markas: peluang angka 6 naik tiap lemparan gagal (1/6, lalu +14% tiap kali, maks 85%) */
+    const stuck=G.pieces[c].every(p=>p.r<0||p.r===FINISH)&&G.pieces[c].some(p=>p.r<0);
+    let d=forced;
+    if(!d){
+      if(stuck){const p6=Math.min(.85,1/6+.14*G.miss[c]);d=rng()<p6?6:1+Math.floor(rng()*5)}
+      else d=1+Math.floor(rng()*6);
+    }
+    G.miss[c]=stuck&&d!==6?G.miss[c]+1:0;
     G.dice=d;G.phase='move';G.v++;
-    emit({type:'roll',color:c,value:d});
-    G.sixes=d===6?G.sixes+1:0;
-    if(G.sixes===3){emit({type:'threeSix',color:c});nextTurn();return true}
+    emit({type:'roll',color:c,value:d,boost:stuck&&G.miss[c]>1});
     if(!legal(c).length){emit({type:'noMove',color:c,value:d});endMove(d===6)}
     return true;
   }
@@ -213,7 +223,7 @@ function create(opt){
         break;
       }
     }
-    if(!checkWin()&&skip){emit({type:'skip',color:c,lucky:true});nextTurn()}
+    if(!checkWin()){if(G.done[c])nextTurn();else if(skip){emit({type:'skip',color:c,lucky:true});nextTurn()}}
     return true;
   }
 
