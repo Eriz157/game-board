@@ -46,7 +46,8 @@ window.SeatPick={
   },
   host(o){
     const waiting=new Map();let lastJson='';
-    const list=()=>o.seats.map((s,c)=>({c,n:s.type?o.nameOf(s):null,x:!s.type&&!o.canSit(c)}));
+    const tk=s=>o.taken?o.taken(s):!!s.type;
+    const list=()=>o.seats.map((s,c)=>({c,n:tk(s)?o.nameOf(s):null,x:!tk(s)&&!o.canSit(c)}));
     const refresh=force=>{
       const l=list(),j=JSON.stringify(l);
       if(!force&&j===lastJson)return;lastJson=j;
@@ -59,7 +60,7 @@ window.SeatPick={
           let cid;waiting.forEach((v,k)=>{if(v===conn)cid=k});
           if(cid===undefined)return true;
           const c=+m.c;
-          if(c>=0&&c<o.seats.length&&!o.seats[c].type&&o.canSit(c)){waiting.delete(cid);o.sit(conn,cid,c);refresh(true)}
+          if(c>=0&&c<o.seats.length&&!tk(o.seats[c])&&o.canSit(c)){waiting.delete(cid);o.sit(conn,cid,c);refresh(true)}
           else refresh(true);
           return true;
         }

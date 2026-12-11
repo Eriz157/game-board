@@ -99,8 +99,8 @@ const peerOpts=window.PEER_OPTS||{};
 function runPad(){
   $('#pad').classList.remove('hide');
   let cid;
-  try{cid=sessionStorage.getItem('cid')}catch(e){}
-  if(!cid){cid=Math.random().toString(36).slice(2);try{sessionStorage.setItem('cid',cid)}catch(e){}}
+  try{cid=localStorage.getItem('cid')||sessionStorage.getItem('cid')}catch(e){}
+  if(!cid){cid=Math.random().toString(36).slice(2);try{localStorage.setItem('cid',cid)}catch(e){}}
   let pos=0,pushes=0,dragId=null;
   let conn=null,seq=0,peer=null,timer=null,lastHeard=0,ping=null;
   const send=m=>{if(conn&&conn.open)conn.send(m)};
@@ -176,7 +176,7 @@ function runHost(){
   const unrot=(x,y,i)=>rot(x,y,(4-i)%4);
 
   const seats=NAMES.map(()=>({type:null,conn:null,cid:null,seq:0,seen:0,x:0,n:null,want:0,keys:[0,0],lives:0,alive:false,flash:0}));
-  const SPH=SeatPick.host({seats,canSit:()=>mode!=='play'&&mode!=='count',sit:(cn,cid,i)=>join(cn,cid,i),canStand:()=>mode!=='play'&&mode!=='count',stand:i=>free(i),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):s.type==='key'?'Keyboard':'Bot'});
+  const SPH=SeatPick.host({seats,canSit:c=>(mode!=='play'&&mode!=='count')||seats[c].alive,sit:(cn,cid,i)=>join(cn,cid,i),canStand:()=>mode!=='play'&&mode!=='count',stand:i=>free(i),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):s.type==='key'?'Keyboard':'Bot'});
   const paddles=NAMES.map((_,s)=>({s,u:0,y:PY,t:1,vx:0,vy:0,err:0,errT:0}));
   let pucks=[],parts=[],mode='lobby',walls=[],staticLayer=null,shake=0,countdown=0,winner=-1,time=0;
 
@@ -227,14 +227,16 @@ function runHost(){
   function changed(){if(mode==='lobby')rebuild();ui()}
   function free(i){Object.assign(seats[i],{type:null,conn:null,cid:null,x:0,n:null,want:0,keys:[0,0],seq:0});changed()}
   function join(conn,cid,want){
-    let i=seats.findIndex(s=>s.cid===cid);
+    let i=seats.findIndex(s=>s.cid===cid||s.reserved===cid);
     if(i<0){if(want===undefined){SPH.wait(conn,cid);return -1}i=want}
     const old=seats[i].conn;
-    Object.assign(seats[i],{type:'phone',conn,cid,seq:0,seen:performance.now(),x:0,n:null,want:0,keys:[0,0]});
+    Object.assign(seats[i],{type:'phone',conn,cid,reserved:null,seq:0,seen:performance.now(),x:0,n:null,want:0,keys:[0,0]});
     if(old&&old!==conn)old.close();
     conn.send({t:'seat',seat:i});beep(520,.18,'sine',.1,2);changed();return i;
   }
-  function drop(conn){const i=seats.findIndex(s=>s.conn===conn);if(i>=0)free(i)}
+  /* keluar di tengah main: bot menggantikan, tapi kursi dicadangkan supaya pemain bisa masuk lagi */
+  function leave(i){const cid=seats[i].cid;free(i);if(mode==='play'||mode==='count')seats[i].reserved=cid}
+  function drop(conn){const i=seats.findIndex(s=>s.conn===conn);if(i>=0)leave(i)}
 
   /* ---------- jaringan ---------- */
   let link='';
@@ -277,7 +279,7 @@ function runHost(){
     const now=performance.now();
     seats.forEach((s,i)=>{
       if(s.type!=='phone')return;
-      if(now-s.seen>8000){free(i);return}
+      if(now-s.seen>8000){leave(i);return}
       if(s.conn.open)s.conn.send({t:'st',playing:mode==='play'||mode==='count',lives:s.alive?s.lives:0,canStart:canStart(),
         msg:mode==='over'?(winner===i?'KAMU MENANG!':'Permainan selesai'):'Menunggu mulai'});
     });
@@ -301,7 +303,7 @@ function runHost(){
     seats.forEach(s=>{s.alive=!!s.type||bots;s.lives=s.alive?+$('#lives').value:0});
     mode='count';countdown=3;winner=-1;pucks=[];parts=[];rebuild();ui();beep(440,.15,'sine',.1);
   }
-  function lobby(){mode='lobby';pucks=[];seats.forEach(s=>s.alive=false);rebuild();ui()}
+  function lobby(){mode='lobby';pucks=[];seats.forEach(s=>{s.alive=false;s.reserved=null});rebuild();ui()}
   function spawn(delay){
     const open=[0,1,2,3].filter(isOpen), t=open[Math.random()*open.length|0]||0;
     const ang=Math.PI/2+t*Math.PI/2+(Math.random()-.5)*.9, v=560;

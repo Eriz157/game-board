@@ -267,10 +267,7 @@ function create(index,count,opt){
     G.lifts.forEach(l=>{if(l!==b)clamp(l)});
     for(const o of bodies()){
       if(o===b||seen.has(o)||!hit({x:to,y:b.y,w:b.w,h:b.h},o))continue;
-      if(b.kind==='p'&&o.kind==='p'){
-        const overlap=dir>0?to+b.w-o.x:to-(o.x+o.w);
-        moveX(o,overlap,seen);
-      }
+      /* pemain tidak bisa mendorong pemain lain: yang diam tetap diam, hanya digerakkan konsolnya sendiri */
       clamp(o);
     }
     b.x=to;

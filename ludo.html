@@ -282,8 +282,8 @@ function manualHTML(){
 function runPad(){
   $('#pad').classList.remove('hide');
   let cid;
-  try{cid=sessionStorage.getItem('cid-lc')}catch(e){}
-  if(!cid){cid=Math.random().toString(36).slice(2);try{sessionStorage.setItem('cid-lc',cid)}catch(e){}}
+  try{cid=localStorage.getItem('cid-lc')||sessionStorage.getItem('cid-lc')}catch(e){}
+  if(!cid){cid=Math.random().toString(36).slice(2);try{localStorage.setItem('cid-lc',cid)}catch(e){}}
   let conn=null,peer=null,seat=-1,S=null,timer=null,lastHeard=0,armed=null,flow=null,sent=0;
   const cards=[];
   const send=m=>{if(conn&&conn.open)conn.send(m)};
@@ -520,7 +520,7 @@ function runPad(){
 function runHost(){
   $('#host').classList.remove('hide');
   const seats=NAMES.map(()=>({type:null,conn:null,cid:null,seen:0,gone:false}));
-  const SPH=SeatPick.host({seats,canSit:c=>!playing||G.active[c],sit:(cn,cid,c)=>join(cn,cid,c),canStand:()=>!playing,stand:c=>free(c),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):'Bot'});
+  const SPH=SeatPick.host({seats,taken:s=>!!s.type&&!(playing&&s.gone),canSit:c=>!playing||G.active[c],sit:(cn,cid,c)=>join(cn,cid,c),canStand:()=>!playing,stand:c=>free(c),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):'Bot'});
   let G=null,playing=false,busy=false,epoch=0,status='',lastDice=6,botTimer=null,muted=false;
   let ranked=[],vis,shield,frozen,mirror,held,anim={},fx=[],shake=0,highlight=null,clock=0,turnShown=-1;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -871,7 +871,7 @@ function runHost(){
     peer.on('error',e=>{if(!link)$('#netinfo').textContent='Koneksi gagal ('+e.type+'). Muat ulang halaman.'});
   }
   setInterval(()=>{
-    const now=performance.now();
+    const now=performance.now();SPH.refresh();
     seats.forEach((s,c)=>{
       if(s.type!=='phone')return;
       if(!playing&&now-s.seen>10000)free(c);

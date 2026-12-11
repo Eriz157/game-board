@@ -62,6 +62,7 @@ h1{font-size:40px;line-height:1;font-weight:800;color:#6a4cff}
 .key{font-size:42px;border-radius:24px}.key small{font-size:13px;margin-top:4px}
 #who{font-size:18px}
 }
+.seat .kg{display:block;font:700 11px system-ui;opacity:.7;letter-spacing:.06em}
 </style>
 </head>
 <body>
@@ -94,6 +95,7 @@ h1{font-size:40px;line-height:1;font-weight:800;color:#6a4cff}
         </div>
         <div>
           <b>Pemain (2 sampai 4)</b>
+          <div class="muted" style="margin:2px 0 6px">Tanpa HP? Satu laptop bisa untuk 4 pemain: tekan tombol <b>atas</b> kelompokmu (↑ / W / T / I) untuk duduk. Kiri-kanan = jalan, atas = lompat.</div>
           <div id="seats"></div>
           <b>Pilih level (tiap baris = satu dunia)</b>
           <div id="levels"></div>
@@ -165,8 +167,8 @@ function drawLumi(c,i,x,y,w,h,face,squash,walk,dead){
 function runPad(){
   $('#pad').classList.remove('hide');
   let cid;
-  try{cid=sessionStorage.getItem('cid-kk')}catch(e){}
-  if(!cid){cid=Math.random().toString(36).slice(2);try{sessionStorage.setItem('cid-kk',cid)}catch(e){}}
+  try{cid=localStorage.getItem('cid-kk')||sessionStorage.getItem('cid-kk')}catch(e){}
+  if(!cid){cid=Math.random().toString(36).slice(2);try{localStorage.setItem('cid-kk',cid)}catch(e){}}
   const st={l:0,r:0,j:0};
   let conn=null,peer=null,seq=0,timer=null,lastHeard=0,ping=null;
   const send=m=>{if(conn&&conn.open)conn.send(m)};
@@ -234,7 +236,7 @@ function runHost(){
   $('#host').classList.remove('hide');
   const {T,COLS,ROWS,LEVELS,create}=Kawan, W=COLS*T, H=ROWS*T;
   const seats=PNAMES.map(()=>({type:null,conn:null,cid:null,seq:0,seen:0,input:{l:0,r:0,j:0}}));
-  const SPH=SeatPick.host({seats,canSit:()=>mode==='lobby',sit:(cn,cid,i)=>join(cn,cid,i),canStand:()=>mode==='lobby',stand:i=>free(i),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):s.type==='key'?'Keyboard':'Bot'});
+  const SPH=SeatPick.host({seats,taken:s=>!!s.type&&(mode==='lobby'||s.type!=='phone'||performance.now()-s.seen<10000),canSit:c=>mode==='lobby'||seats[c].type==='phone',sit:(cn,cid,i)=>join(cn,cid,i),canStand:()=>mode==='lobby',stand:i=>free(i),nameOf:s=>s.type==='phone'?((window.HubName&&HubName(s.cid))||'HP'):s.type==='key'?'Keyboard':'Bot'});
   let selected=0,G=null,roster=[],mode='lobby',parts=[],texts=[],banner=0,winT=0,deaths=0,total=0,shake=0,clock=0,preview=null,backdrop=null,muted=false;
 
   /* ---------- suara ---------- */
@@ -252,6 +254,7 @@ function runHost(){
   /* ---------- lobi ---------- */
   const joined=()=>seats.map((s,i)=>s.type?i:-1).filter(i=>i>=0);
   const canStart=()=>mode==='lobby'&&joined().length>=2;
+  const KGUIDE=['← ↑ →','A W D','F T H','J I L'];
   let seatCache='';
   function ui(){
     SPH.refresh();
@@ -262,6 +265,7 @@ function runHost(){
         const d=document.createElement('div');d.className='seat'+(s.type?' on':'');d.style.setProperty('--c',COLORS[i]);
         const cv=document.createElement('canvas');cv.width=56;cv.height=60;drawLumi(cv.getContext('2d'),i,11,14,34,42,1,0,0,false);
         d.append(cv,document.createTextNode(s.type==='phone'?'P'+(i+1)+' · '+(window.HubName&&HubName(s.cid)||'HP'):s.type==='key'?'P'+(i+1)+' · Keyboard':'P'+(i+1)+' kosong'));
+        const kg=document.createElement('small');kg.className='kg';kg.textContent=(s.type==='key'?'':'tekan ')+KGUIDE[i];d.append(kg);
         $('#seats').append(d);
       });
     }
@@ -336,7 +340,7 @@ function runHost(){
     peer.on('error',e=>{if(!link)$('#netinfo').textContent='Koneksi gagal ('+e.type+'). Muat ulang halaman.'});
   }
   setInterval(()=>{
-    const now=performance.now();
+    const now=performance.now();SPH.refresh();
     seats.forEach((s,i)=>{
       if(s.type!=='phone')return;
       if(now-s.seen>1200){s.input.l=s.input.r=0}
@@ -345,16 +349,25 @@ function runHost(){
     });
   },300);
   const KEYS={ArrowLeft:[0,'l'],ArrowRight:[0,'r'],ArrowUp:[0,'j'],KeyA:[1,'l'],KeyD:[1,'r'],KeyW:[1,'j'],KeyF:[2,'l'],KeyH:[2,'r'],KeyT:[2,'j'],KeyJ:[3,'l'],KeyL:[3,'r'],KeyI:[3,'j']};
+  /* satu laptop bisa dipakai 1 sampai 4 pemain: tiap grup tombol memilih kursi kosong pertama saat menekan tombol lompatnya di lobi */
+  const kmap={};
+  const keySeat=g=>{const i=kmap[g];return i!==undefined&&seats[i].type==='key'?i:undefined};
   addEventListener('keydown',e=>{
     if(e.code==='KeyR'&&mode==='play')load(selected);
     const k=KEYS[e.code];if(!k)return;
     e.preventDefault();
-    const s=seats[k[0]];
-    if(!s.type&&mode==='lobby'&&k[1]==='j'){s.type='key';ui();return}
-    if(s.type!=='key')return;
+    let i=keySeat(k[0]);
+    if(i===undefined){
+      if(mode!=='lobby'||k[1]!=='j')return;
+      const free=seats[k[0]].type?seats.findIndex(s=>!s.type):k[0];
+      if(free<0)return;
+      seats[free].type='key';seats[free].cid=null;kmap[k[0]]=free;ui();beep(600,.12,'sine',.1,1.6);return;
+    }
+    const s=seats[i];
     if(k[1]==='j'){if(!e.repeat)s.input.j++}else s.input[k[1]]=1;
   });
-  addEventListener('keyup',e=>{const k=KEYS[e.code];if(k&&k[1]!=='j'&&seats[k[0]].type==='key')seats[k[0]].input[k[1]]=0});
+  addEventListener('keyup',e=>{const k=KEYS[e.code];if(!k||k[1]==='j')return;const i=keySeat(k[0]);if(i!==undefined)seats[i].input[k[1]]=0});
+  addEventListener('blur',()=>seats.forEach(s=>{if(s.type==='key')s.input.l=s.input.r=0}));
 
   /* ---------- efek ---------- */
   function burst(x,y,color,n,v,grav=700){for(let i=0;i<n;i++){const a=Math.random()*7,s=Math.random()*v;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-v*.3,t:1,color,grav,size:3+Math.random()*5})}}
@@ -585,7 +598,17 @@ function runHost(){
 
   let last=performance.now(),acc=0;
   const TICK=1/120;
+  let loopErr=0;
   function frame(now){
+    requestAnimationFrame(frame);
+    try{tick(now)}catch(err){
+      /* satu error tidak boleh menghentikan game: catat, lalu lanjut di frame berikutnya */
+      if(loopErr++<5)console.error('loop',err);
+      acc=0;last=now;
+      if(loopErr>60&&mode==='play'){loopErr=0;try{load(selected)}catch(_){}}
+    }
+  }
+  function tick(now){
     const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
     resize();
     if(mode==='play'){
@@ -609,7 +632,6 @@ function runHost(){
       drawEffects(dt);
       big('TAMAT! Kalian kompak!',220,76,'#ffe66b');big(`Total ${Math.floor(total/60)} menit ${Math.floor(total%60)} detik · ${deaths} kali ulang`,300,32);big('Tekan ☰ Menu untuk main lagi',600,28);
     }else{drawWorld(preview,dt)}
-    requestAnimationFrame(frame);
   }
 
   $('#start').onclick=()=>{start();$('#start').blur()};
