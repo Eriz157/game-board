@@ -342,10 +342,26 @@ function create(index,count,opt){
       l.vx=0;
       if(d<.01)continue;
       const dx=(tx-l.x)/d*s, dy=(ty-l.y)/d*s;
-      const riders=bodies().filter(b=>onTop(b,l)&&b.vy>=0);
+      /* semua yang menumpang, termasuk yang bertumpuk di atas penumpang */
+      const riders=[];
+      for(let fr=bodies().filter(b=>onTop(b,l)&&b.vy>=0);fr.length;){
+        const next=[];
+        for(const r of fr)if(!riders.includes(r)){riders.push(r);for(const o of bodies())if(o!==r&&!riders.includes(o)&&onTop(o,r)&&o.vy>=0)next.push(o)}
+        fr=next;
+      }
+      /* lift tidak boleh menembus atau menggencet siapa pun: kalau jalannya terhalang, lift berhenti dulu */
+      const nl={x:l.x+dx,y:l.y+dy,w:l.w,h:l.h},st=statics();
+      let blocked=false;
+      for(const o of bodies())if(!riders.includes(o)&&hit(nl,o)&&!hit(l,o)){blocked=true;break}
+      if(!blocked)for(const r of riders){
+        const nr={x:r.x+dx,y:r.y+dy,w:r.w,h:r.h};
+        if(st.some(o=>hit(nr,o)&&!hit(r,o))||bodies().some(o=>o!==r&&!riders.includes(o)&&hit(nr,o)&&!hit(r,o))||nr.x<0||nr.x+nr.w>COLS*T){blocked=true;break}
+      }
+      if(blocked)continue;
       l.x+=dx;l.y+=dy;l.vx=dx/dt;
       const seen=new Set();
-      for(const r of riders){if(dy){r.y+=dy}if(!seen.has(r))moveX(r,dx,seen)}
+      for(const r of riders){if(dy)r.y+=dy}
+      for(const r of riders)if(!seen.has(r))moveX(r,dx,seen);
     }
   }
 
@@ -366,9 +382,9 @@ function create(index,count,opt){
     }
   }
 
-  function die(p){
+  function die(p,why){
     if(god||G.status!=='play')return;
-    p.dead=true;G.status='dead';G.deadT=1.3;emit('die',p.x+p.w/2,p.y+p.h/2,p.i);
+    p.dead=true;G.status='dead';G.deadT=1.3;G.why=why;G.who=p.i;emit('die',p.x+p.w/2,p.y+p.h/2,p.i);
   }
 
   function updatePlayers(dt,inputs){
@@ -419,6 +435,7 @@ function create(index,count,opt){
     }
     for(const w of G.walkers){
       if(!w.alive){w.gone+=dt;continue}
+      if(w.safe>0)w.safe-=dt;
       w.x+=w.dir*w.speed*dt;
       if(w.x>=w.max){w.x=w.max;w.dir=-1}if(w.x<=w.min){w.x=w.min;w.dir=1}
     }
@@ -447,22 +464,22 @@ function create(index,count,opt){
 
     for(const p of active()){
       const body={x:p.x+5,y:p.y+5,w:p.w-10,h:p.h-7};
-      if(p.y>ROWS*T)die(p);
-      if(G.lava.some(r=>hit(p,r))){if(god&&p.y+p.h>ROWS*T-4)p.dead=true;die(p)}
-      if(G.spikes.some(r=>hit(body,r)))die(p);
+      if(p.y>ROWS*T)die(p,'jatuh');
+      if(G.lava.some(r=>hit(p,r))){if(god&&p.y+p.h>ROWS*T-4)p.dead=true;die(p,'lava')}
+      if(G.spikes.some(r=>hit(body,r)))die(p,'duri');
       for(const s of G.saws){
         const dx=s.x-Math.max(body.x,Math.min(s.x,body.x+body.w)),dy=s.y-Math.max(body.y,Math.min(s.y,body.y+body.h));
-        if(dx*dx+dy*dy<(s.r-2)*(s.r-2))die(p);
+        if(dx*dx+dy*dy<(s.r-2)*(s.r-2))die(p,'gergaji');
       }
       for(const w of G.walkers){
         if(!w.alive||!hit(p,w))continue;
         if(!w.spiky&&p.vy>0&&p.y+p.h-w.y<18){w.alive=false;p.vy=-480;p.ground=null;emit('stomp',w.x+18,w.y)}
-        else if(hit(body,w))die(p);
+        else if(!(w.safe>0)&&hit(body,w))die(p,'musuh');
       }
-      if(G.bats.some(b=>hit(body,b)))die(p);
-      if(G.chompers.some(c=>c.up>.35&&hit(body,{x:c.cx-15,y:c.y-58*c.up,w:30,h:58*c.up})))die(p);
-      if(G.icicles.some(c=>c.state==='fall'&&hit(body,c)))die(p);
-      if(G.lasers.some(l=>l.active&&hit(body,l)))die(p);
+      if(G.bats.some(b=>hit(body,b)))die(p,'kelelawar');
+      if(G.chompers.some(c=>c.up>.35&&hit(body,{x:c.cx-15,y:c.y-58*c.up,w:30,h:58*c.up})))die(p,'pengunyah');
+      if(G.icicles.some(c=>c.state==='fall'&&hit(body,c)))die(p,'es');
+      if(G.lasers.some(l=>l.active&&hit(body,l)))die(p,'laser');
     }
   }
 
@@ -471,7 +488,7 @@ function create(index,count,opt){
     for(const f of G.fakes){
       if(f.on&&active().some(p=>hit(p,f))){
         f.on=false;emit('fake',f.x+16,f.y+16);
-        const w=walker(f.spawn);w.grace=true;G.walkers.push(w);
+        const w=walker(f.spawn);w.safe=.8;G.walkers.push(w);
       }
     }
     if(k.holder===null){

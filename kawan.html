@@ -174,7 +174,9 @@ function runPad(){
   const send=m=>{if(conn&&conn.open)conn.send(m)};
   let padLobby=true;
   const SP=SeatPick.pad({names:PNAMES,colors:COLORS,send,canChange:()=>padLobby});
-  const sendInput=()=>send({t:'i',s:++seq,l:st.l,r:st.r,j:st.j});
+  const sendNow=()=>send({t:'i',s:++seq,l:st.l,r:st.r,j:st.j});
+  /* jalur HP tidak menjamin paket sampai: tiap perubahan dikirim 3x (sekarang, +40ms, +110ms); duplikat diabaikan host lewat nomor urut */
+  const sendInput=()=>{sendNow();setTimeout(sendNow,40);setTimeout(sendNow,110)};
   const buzz=v=>{if(navigator.vibrate)navigator.vibrate(v)};
 
   /* kiri/kanan: jari boleh digeser dari satu tombol ke tombol lain */
@@ -225,7 +227,7 @@ function runPad(){
     p.on('error',e=>{ConnUI.err(e&&e.type);if(p===peer)retry('Mencari ruang '+room+'…')});
   }
   setInterval(()=>{
-    if(conn&&conn.open){sendInput();send({t:'ping',ts:performance.now()})}
+    if(conn&&conn.open){sendNow();send({t:'ping',ts:performance.now()})}
     if(performance.now()-lastHeard>7000){lastHeard=performance.now();retry('Menyambung ulang…')}
   },250);
   connect();
@@ -602,6 +604,7 @@ function runHost(){
 
   let last=performance.now(),acc=0;
   const TICK=1/120;
+  const WHY={jatuh:'jatuh ke jurang',lava:'lava',duri:'duri',gergaji:'gergaji',musuh:'musuh',kelelawar:'kelelawar',pengunyah:'pengunyah',es:'es runcing',laser:'laser'};
   let loopErr=0;
   function frame(now){
     requestAnimationFrame(frame);
@@ -621,7 +624,7 @@ function runHost(){
       while(acc>=TICK){G.step(TICK,inputs);G.events.splice(0).forEach(handle);acc-=TICK}
       drawWorld(G,dt);drawEffects(dt);
       if(banner>0){banner-=dt;ctx.globalAlpha=Math.min(1,banner);big(`Level ${selected+1} · ${G.L.name}`,150,54,'#ffe66b');big(G.L.hint,200,28);ctx.globalAlpha=1}
-      if(G.status==='dead'){big('Ups! Ulang bareng-bareng',H/2,52,'#ff8a8a');if(G.deadT<=0){const b=banner;load(selected);banner=b}}
+      if(G.status==='dead'){big('Ups! Ulang bareng-bareng',H/2-30,52,'#ff8a8a');big(`P${G.who+1} kena ${WHY[G.why]||'bahaya'}`,H/2+26,34,COLORS[G.who]||'#fff');if(G.deadT<=0){const b=banner;load(selected);banner=b}}
       if(G.status==='win'){big(selected+1<LEVELS.length?'Level selesai!':'Gerbang terakhir terbuka!',H/2,64,'#9dff8a');if(Math.random()<.25)burst(Math.random()*W,Math.random()*H*.6,COLORS[Math.random()*4|0],18,260);winT-=dt;if(winT<=0)next()}
       if(G){
         $('#hKey').textContent=G.key.holder===null?'🔑 0/1':'🔑 1/1';
