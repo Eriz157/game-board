@@ -286,6 +286,7 @@ function runHost(){
   },300);
 
   /* ---------- keyboard ---------- */
+  try{((window.parent!==window&&parent.__hub&&parent.__hub.locals)||[]).slice(0,4).forEach((l,i)=>{seats[i].type='key'})}catch(e){}
   const KEYS={KeyZ:[0,0],KeyC:[0,1],KeyX:[0,2],KeyQ:[1,0],KeyE:[1,1],KeyW:[1,2],KeyI:[2,0],KeyP:[2,1],KeyO:[2,2],KeyB:[3,0],KeyM:[3,1],KeyN:[3,2]};
   addEventListener('keydown',e=>{
     const k=KEYS[e.code];if(!k)return;

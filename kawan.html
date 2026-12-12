@@ -95,7 +95,7 @@ h1{font-size:40px;line-height:1;font-weight:800;color:#6a4cff}
         </div>
         <div>
           <b>Pemain (2 sampai 4)</b>
-          <div class="muted" style="margin:2px 0 6px">Tanpa HP? Satu laptop bisa untuk 4 pemain: tekan tombol <b>atas</b> kelompokmu (↑ / W / T / I) untuk duduk. Kiri-kanan = jalan, atas = lompat.</div>
+          <div class="muted" style="margin:2px 0 6px">Tanpa HP? Satu laptop bisa untuk 4 pemain: klik kursi kosong, atau tekan tombol <b>atas</b> kelompokmu (↑ / W / T / I), untuk duduk. Pemain laptop dari ruang tamu otomatis duduk di sini. Kiri-kanan = jalan, atas = lompat.</div>
           <div id="seats"></div>
           <b>Pilih level (tiap baris = satu dunia)</b>
           <div id="levels"></div>
@@ -254,18 +254,22 @@ function runHost(){
   /* ---------- lobi ---------- */
   const joined=()=>seats.map((s,i)=>s.type?i:-1).filter(i=>i>=0);
   const canStart=()=>mode==='lobby'&&joined().length>=2;
+  /* pemain laptop yang didaftarkan di ruang tamu otomatis menempati kursi keyboard (P1, P2, ...) */
+  try{((window.parent!==window&&parent.__hub&&parent.__hub.locals)||[]).slice(0,4).forEach((l,i)=>{seats[i].type='key';seats[i].kname=l.name})}catch(e){}
   const KGUIDE=['← ↑ →','A W D','F T H','J I L'];
   let seatCache='';
   function ui(){
     SPH.refresh();
-    const key=seats.map(s=>s.type||'-').join();
+    const key=seats.map(s=>(s.type||'-')+(s.kname||'')).join();
     if(key!==seatCache){
       seatCache=key;$('#seats').innerHTML='';
       seats.forEach((s,i)=>{
         const d=document.createElement('div');d.className='seat'+(s.type?' on':'');d.style.setProperty('--c',COLORS[i]);
         const cv=document.createElement('canvas');cv.width=56;cv.height=60;drawLumi(cv.getContext('2d'),i,11,14,34,42,1,0,0,false);
-        d.append(cv,document.createTextNode(s.type==='phone'?'P'+(i+1)+' · '+(window.HubName&&HubName(s.cid)||'HP'):s.type==='key'?'P'+(i+1)+' · Keyboard':'P'+(i+1)+' kosong'));
+        d.append(cv,document.createTextNode(s.type==='phone'?'P'+(i+1)+' · '+(window.HubName&&HubName(s.cid)||'HP'):s.type==='key'?'P'+(i+1)+' · '+(s.kname||'Keyboard'):'P'+(i+1)+' kosong'));
         const kg=document.createElement('small');kg.className='kg';kg.textContent=(s.type==='key'?'':'tekan ')+KGUIDE[i];d.append(kg);
+        d.style.cursor='pointer';d.title=s.type==='key'?'Klik untuk melepas kursi keyboard':s.type?'':'Klik untuk duduk (keyboard)';
+        d.onclick=()=>{if(mode!=='lobby')return;if(s.type==='key'){free(i);kmap[i]=undefined}else if(!s.type){s.type='key';s.cid=null;s.kname=null;kmap[i]=i;ui();beep(600,.12,'sine',.1,1.6)}};
         $('#seats').append(d);
       });
     }
@@ -351,7 +355,7 @@ function runHost(){
   const KEYS={ArrowLeft:[0,'l'],ArrowRight:[0,'r'],ArrowUp:[0,'j'],KeyA:[1,'l'],KeyD:[1,'r'],KeyW:[1,'j'],KeyF:[2,'l'],KeyH:[2,'r'],KeyT:[2,'j'],KeyJ:[3,'l'],KeyL:[3,'r'],KeyI:[3,'j']};
   /* satu laptop bisa dipakai 1 sampai 4 pemain: tiap grup tombol memilih kursi kosong pertama saat menekan tombol lompatnya di lobi */
   const kmap={};
-  const keySeat=g=>{const i=kmap[g];return i!==undefined&&seats[i].type==='key'?i:undefined};
+  const keySeat=g=>{const i=kmap[g];if(i!==undefined&&seats[i].type==='key')return i;return seats[g].type==='key'&&seats[g].kname!==undefined?g:undefined};
   addEventListener('keydown',e=>{
     if(e.code==='KeyR'&&mode==='play')load(selected);
     const k=KEYS[e.code];if(!k)return;

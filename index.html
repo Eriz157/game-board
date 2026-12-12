@@ -221,6 +221,7 @@ function runLaptop(){
   /* ===== pemain laptop (tanpa HP), bisa lebih dari satu =====
      Game papan: konsol tiap pemain laptop ada di sisi (pojok) kursinya sendiri, muncul lewat tombol, papan tetap penuh.
      Game cepat (keyboard): tidak perlu konsol layar, tiap pemain memakai kelompok tombol sendiri. */
+  function ltoast(t){const el=$('#toast');el.textContent=t;el.classList.remove('hide');clearTimeout(el.t);el.t=setTimeout(()=>el.classList.add('hide'),3500)}
   const locals=[];const SEATC=['#e5484d','#3b82f6','#22a55a','#d6a400'];
   const lps=$('#lps');
   function lsend(L,m){if(m&&m.g!==undefined){const g=m.g;lsniff(L,g);if(L.ifr&&L.ifr.contentWindow)L.ifr.contentWindow.postMessage({hubmsg:1,rx:1,d:g},'*')}}
@@ -270,7 +271,7 @@ function runLaptop(){
   const usesLocals=()=>game&&!game.fast;
   function showLocals(){
     if(!game||!frameReady)return;
-    if(game.fast){if(locals.length)toast('Game ini dimainkan dengan keyboard. Tekan tombol lompat kelompokmu di lobi game.');return}
+    if(game.fast){if(locals.length)ltoast('Pemain laptop otomatis duduk di kursi keyboard (P1, P2, ...).');return}
     locals.forEach(L=>{const p=players.get(L.pid);if(!p)return;p.rel=L.conn;connPid.set(L.conn,p);p.gone=false;buildUI(L)});
   }
   function hideLocals(){locals.forEach(destroyUI)}
@@ -383,7 +384,7 @@ function runLaptop(){
     clearTimeout(askTimer);askTimer=setTimeout(()=>b.classList.add('hide'),12000);
   }
   chips();startNet();
-  window.__hub={players,get game(){return game},get frame(){return frame},launch,exit};
+  window.__hub={players,get game(){return game},get frame(){return frame},launch,exit,get locals(){return locals}};
 }
 
 /* ================= HP ================= */
