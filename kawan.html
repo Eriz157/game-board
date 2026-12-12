@@ -76,6 +76,7 @@ h1{font-size:40px;line-height:1;font-weight:800;color:#6a4cff}
     <div class="chip" id="hTime">0:00</div>
     <div class="chip" id="hDeath">💥 0</div>
     <button class="btn" id="bRestart">↻ Ulang (R)</button>
+    <button class="btn" id="bBug" title="Salin catatan kematian terakhir untuk dilaporkan">🐞 Lapor</button>
     <button class="btn" id="bSkip">⏭ Lewati</button>
     <button class="btn" id="bLobby">☰ Menu</button>
     <button class="btn" id="bSound">🔊</button>
@@ -395,6 +396,15 @@ function runHost(){
       case 'win':[523,659,784,1046].forEach((f,k)=>beep(f,.3,'triangle',.12,1,k*.12));winT=2.8;total+=G.time;break;
       case 'die':{
         deaths++;shake=18;beep(240,.5,'sawtooth',.12,.25);burst(e.x,e.y,COLORS[p],50,420);
+        deathMark={x:e.x,y:e.y,t:0};
+        try{
+          const rec={waktu:new Date().toISOString(),level:selected+1,pemain:G.count,mati:'P'+(p+1),sebab:G.why,detik:+G.time.toFixed(2),
+            posisi:G.players.map(q=>[Math.round(q.x),Math.round(q.y),q.ground?'tanah':'udara']),
+            tombol:G.players.map(q=>{const i=roster[q.i];const s=seats[i]||{};const inp=s.input||{};return[s.type,inp.l,inp.r]}),
+            fps:Math.round(fpsAvg)};
+          kkLog.push(rec);if(kkLog.length>25)kkLog.shift();
+          try{localStorage.setItem('kk-log',JSON.stringify(kkLog))}catch(_){}
+        }catch(_){}
         const s=seats[p];if(s.conn&&s.conn.open)s.conn.send({t:'hit'});break;
       }
     }
@@ -596,7 +606,7 @@ function runHost(){
     ctx.lineWidth=size*.18;ctx.strokeStyle='#2b1d55';ctx.strokeText(str,W/2,y);ctx.fillStyle=color;ctx.fillText(str,W/2,y);
   }
   function drawEffects(dt){
-    for(const q of parts){q.vy+=q.grav*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.t-=dt*1.3;ctx.globalAlpha=Math.max(0,q.t);ctx.fillStyle=q.color;ctx.beginPath();ctx.arc(q.x,q.y,q.size*q.t,0,7);ctx.fill()}
+    for(const q of parts){q.vy+=q.grav*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.t-=dt*1.3;ctx.globalAlpha=Math.max(0,q.t);ctx.fillStyle=q.color;ctx.beginPath();ctx.arc(q.x,q.y,Math.max(0,q.size*q.t),0,7);ctx.fill()}
     parts=parts.filter(q=>q.t>0);
     for(const t of texts){t.t-=dt;t.y-=30*dt;ctx.globalAlpha=Math.max(0,Math.min(1,t.t));ctx.font='800 28px "Baloo 2",system-ui';ctx.textAlign='center';ctx.lineWidth=6;ctx.strokeStyle='#2b1d55';ctx.strokeText(t.str,t.x,t.y);ctx.fillStyle=t.color;ctx.fillText(t.str,t.x,t.y)}
     texts=texts.filter(t=>t.t>0);ctx.globalAlpha=1;
@@ -605,6 +615,7 @@ function runHost(){
   let last=performance.now(),acc=0;
   const TICK=1/120;
   const WHY={jatuh:'jatuh ke jurang',lava:'lava',duri:'duri',gergaji:'gergaji',musuh:'musuh',kelelawar:'kelelawar',pengunyah:'pengunyah',es:'es runcing',laser:'laser'};
+  const kkLog=[];let deathMark=null,fpsAvg=60,lastNow=0;
   let loopErr=0;
   function frame(now){
     requestAnimationFrame(frame);
@@ -612,11 +623,13 @@ function runHost(){
       /* satu error tidak boleh menghentikan game: catat, lalu lanjut di frame berikutnya */
       if(loopErr++<5)console.error('loop',err);
       acc=0;last=now;
-      if(loopErr>60&&mode==='play'){loopErr=0;try{load(selected)}catch(_){}}
+      /* error gambar tidak boleh membekukan atau mengulang level: buang efek lalu lanjut */
+      parts=[];texts=[];ctx.globalAlpha=1;try{ctx.setTransform(1,0,0,1,0,0)}catch(_){}
+      if(loopErr>600)loopErr=100;
     }
   }
   function tick(now){
-    const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
+    const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;if(dt>0)fpsAvg+=(1/dt-fpsAvg)*.05;
     resize();
     if(mode==='play'){
       acc+=dt;
@@ -624,7 +637,8 @@ function runHost(){
       while(acc>=TICK){G.step(TICK,inputs);G.events.splice(0).forEach(handle);acc-=TICK}
       drawWorld(G,dt);drawEffects(dt);
       if(banner>0){banner-=dt;ctx.globalAlpha=Math.min(1,banner);big(`Level ${selected+1} · ${G.L.name}`,150,54,'#ffe66b');big(G.L.hint,200,28);ctx.globalAlpha=1}
-      if(G.status==='dead'){big('Ups! Ulang bareng-bareng',H/2-30,52,'#ff8a8a');big(`P${G.who+1} kena ${WHY[G.why]||'bahaya'}`,H/2+26,34,COLORS[G.who]||'#fff');if(G.deadT<=0){const b=banner;load(selected);banner=b}}
+      if(G.status==='dead'&&deathMark){deathMark.t+=dt;const r=30+Math.abs(Math.sin(deathMark.t*6))*26;ctx.save();ctx.lineWidth=6;ctx.strokeStyle='#ff3b3b';ctx.beginPath();ctx.arc(deathMark.x,deathMark.y,r,0,7);ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.restore()}
+            if(G.status==='dead'){big('Ups! Ulang bareng-bareng',H/2-30,52,'#ff8a8a');big(`P${(roster[G.who]??G.who)+1} kena ${WHY[G.why]||'bahaya'}`,H/2+26,34,COLORS[roster[G.who]??G.who]||'#fff');if(G.deadT<=0){const b=banner;load(selected);banner=b}}
       if(G.status==='win'){big(selected+1<LEVELS.length?'Level selesai!':'Gerbang terakhir terbuka!',H/2,64,'#9dff8a');if(Math.random()<.25)burst(Math.random()*W,Math.random()*H*.6,COLORS[Math.random()*4|0],18,260);winT-=dt;if(winT<=0)next()}
       if(G){
         $('#hKey').textContent=G.key.holder===null?'🔑 0/1':'🔑 1/1';
@@ -642,6 +656,7 @@ function runHost(){
   }
 
   $('#start').onclick=()=>{start();$('#start').blur()};
+  $('#bBug').onclick=e=>{const t=JSON.stringify(kkLog.slice(-8),null,1);navigator.clipboard.writeText(t).then(()=>{e.target.textContent='Tersalin ✓';setTimeout(()=>e.target.textContent='🐞 Lapor',2000)}).catch(()=>{prompt('Salin teks ini:',t)});e.target.blur()};
   $('#bRestart').onclick=e=>{if(mode==='play')load(selected);e.target.blur()};
   $('#bSkip').onclick=e=>{if(mode==='play')next();e.target.blur()};
   $('#bLobby').onclick=e=>{lobby();e.target.blur()};
