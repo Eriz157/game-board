@@ -23,8 +23,8 @@ const LEVELS=[
 {id:'windmill',name:'WINDMILL VALLEY',sub:'Taman patung dan kincir angin',par:3,theme:'garden',
  world:[1200,800],tee:[150,600],hole:[1050,255],
  outline:[[80,470],[470,470],[470,170],[1120,170],[1120,700],[80,700]],
- solids:[rect(940,300,18,170),rect(940,452,180,18)],
- pillars:[{x:330,y:585,r:20,k:'pawn'},{x:640,y:420,r:24,k:'statue'},{x:640,y:250,r:20,k:'bust'},{x:1000,y:600,r:22,k:'lion'}],
+ solids:[rect(940,300,18,170),rect(940,452,180,18),rect(540,545,150,22),rect(740,610,150,22)],
+ pillars:[{x:330,y:590,r:34,k:'fountain'},{x:215,y:520,r:16,k:'pawn'},{x:640,y:420,r:24,k:'statue'},{x:640,y:250,r:20,k:'bust'},{x:1000,y:600,r:22,k:'lion'}],
  windmills:[{x:790,y:290,len:100,w:9,spd:1.1,n:4}],
  sand:[],water:[],bridges:[],boosts:[],slopes:[],pads:[],portals:[],movers:[]},
 {id:'oasis',name:'WATER KINGDOM',sub:'Oasis, sungai, dan jembatan batu',par:4,theme:'oasis',
@@ -192,6 +192,7 @@ function create(o){
     const idx=G.order.indexOf(G.turn);
     for(let s=1;s<=G.n;s++){const i=G.order[(idx+s)%G.n];if(!G.players[i].done){G.turn=i;G.state='aim';G.moveT=0;ev({t:'turn',i});return true}}
     return false}
+  G.hold=0;
   G.shoot=function(i,ang,pw){
     if(G.state!=='aim'||G.turn!==i)return false;const p=G.players[i];if(p.done)return false;
     pw=Math.max(0,Math.min(1,pw));if(pw<.04)return false;
@@ -219,7 +220,7 @@ function create(o){
     p.scores[G.hi]=sc;p.labels[G.hi]=lab;p.total=p.scores.reduce((a,b)=>a+(b||0),0);if(sc===1&&!p.gaveUp)p.aces++;if(!p.gaveUp)p.best=Math.min(p.best,sc);
     ev({t:p.ball.sunk?'sink':'giveup',i:p.i,strokes:sc,label:lab,par:L.par})}
   G.step=function(dt){
-    if(G.over)return;G.time+=dt;
+    if(G.over)return;G.time+=dt;if(G.hold>0){G.hold-=dt;G.t+=dt;return}
     if(G.state==='aim'){const p=curP();if(p.bot){p.wait+=dt;if(p.wait>1.1){p.wait=0;const s=G.botPlan(p.i);G.shoot(p.i,s.a,s.p)}}}
     if(G.state==='roll'){
       const p=curP();let rem=dt;
