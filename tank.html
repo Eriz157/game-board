@@ -438,16 +438,32 @@ function buildFloor(G,VW,VH,dpr){
   for(let r=-2;r<ROWS+2;r++)for(let cc=-2;cc<COLS+2;cc++){if(cc>=0&&cc<COLS&&r>=0&&r<ROWS)continue;faceQ(c,tileQ(cc,r),T.floor[(hsh(cc,r)*3)|0],0,.0)}
   for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++){
     const ch=G.cell(cc,r);const ice=ch==='i';
-    if(ch==='W'){faceQ(c,tileQ(cc,r),0,'#1f6fb0',0);continue}
+    if(ch==='W'){faceQ(c,tileQ(cc,r),0,'#2a86c8',0);continue}
     faceQ(c,tileQ(cc,r),ice?T.ice[(hsh(cc,r)*2)|0]:T.floor[(hsh(cc,r)*3)|0],0,0)}
-  /* bayangan dinding */
-  const[sh,sx]=mkc(Math.round(VW*dpr),Math.round(VH*dpr));sx.setTransform(dpr,0,0,dpr,0,0);sx.fillStyle='#000';
-  const poly=(x0,y0,x1,y1,h)=>{const dx=.5*h,dy=.7*h;const P=[[x0,y1],[x0+dx,y1+dy],[x1+dx,y1+dy],[x1+dx,y0+dy],[x1,y0],[x1,y1]].map(p=>proj(p[0],p[1],0));sx.beginPath();P.forEach((p,i)=>i?sx.lineTo(p[0],p[1]):sx.moveTo(p[0],p[1]));sx.closePath();sx.fill()};
-  for(const b of RING)poly(b.c,b.r,b.c+1,b.r+1,b.h);
-  for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++){const ch=G.cell(cc,r);if(ch==='B'||ch==='S'||ch==='X')poly(cc,r,cc+1,r+1,ch==='S'?1:ch==='X'?.7:.9)}
-  c.save();c.globalAlpha=.3;c.setTransform(1,0,0,1,0,0);c.drawImage(sh,0,0);c.restore();c.setTransform(dpr,0,0,dpr,0,0);
   R.dirty=false}
 
+
+
+function buildShadow(G,VW,VH,dpr){
+  if(!R.shad){R.shad=document.createElement('canvas')}
+  R.shad.width=Math.round(VW*dpr);R.shad.height=Math.round(VH*dpr);const sx=R.shad.getContext('2d');sx.setTransform(dpr,0,0,dpr,0,0);sx.fillStyle='rgba(0,0,0,.3)';
+  const poly=(x0,y0,x1,y1,h)=>{const dx=.5*h,dy=.7*h;const P=[[x0,y1],[x0+dx,y1+dy],[x1+dx,y1+dy],[x1+dx,y0+dy],[x1,y0],[x1,y1]].map(p=>proj(p[0],p[1],0));sx.beginPath();P.forEach((p,i)=>i?sx.lineTo(p[0],p[1]):sx.moveTo(p[0],p[1]));sx.closePath();sx.fill()};
+  /* semua bayangan digabung dulu di kanvas ini dengan komposit: tumpang tindih tidak menggelap */
+  sx.globalCompositeOperation='source-over';
+  const[tmp,tx]=R.tmp||(R.tmp=mkc(1,1));tmp.width=R.shad.width;tmp.height=R.shad.height;tx.setTransform(dpr,0,0,dpr,0,0);tx.fillStyle='#000';
+  const p2=(x0,y0,x1,y1,h)=>{const dx=.5*h,dy=.7*h;const P=[[x0,y1],[x0+dx,y1+dy],[x1+dx,y1+dy],[x1+dx,y0+dy],[x1,y0],[x1,y1]].map(p=>proj(p[0],p[1],0));tx.beginPath();P.forEach((p,i)=>i?tx.lineTo(p[0],p[1]):tx.moveTo(p[0],p[1]));tx.closePath();tx.fill()};
+  for(const b of RING)p2(b.c,b.r,b.c+1,b.r+1,b.h);
+  for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++){const ch=G.cell(cc,r);if(ch==='B'||ch==='S'||ch==='X')p2(cc,r,cc+1,r+1,ch==='S'?1:ch==='X'?.7:.9)}
+  sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=.3;sx.drawImage(tmp,0,0);sx.globalAlpha=1}
+/* sprite per objek statis: digambar sekali, lalu hanya drawImage tiap frame */
+const SPR=new Map();let SPRKEY='';
+function spr(c,key,pts,fn){
+  let s=SPR.get(key);
+  if(!s){let a=1e9,b=-1e9,d=1e9,e=-1e9;for(const p of pts){const q=proj(p[0],p[1],p[2]);a=Math.min(a,q[0]);b=Math.max(b,q[0]);d=Math.min(d,q[1]);e=Math.max(e,q[1])}
+    a=Math.floor(a-4);d=Math.floor(d-4);const w=Math.ceil(b+4-a),h=Math.ceil(e+4-d),dp=R.dpr,[cv,x]=mkc(Math.max(1,Math.round(w*dp)),Math.max(1,Math.round(h*dp)));
+    x.setTransform(dp,0,0,dp,-a*dp,-d*dp);fn(x);s={cv,x:a,y:d,w,h};SPR.set(key,s)}
+  c.drawImage(s.cv,s.x,s.y,s.w,s.h)}
+const boxPts=(x0,y0,x1,y1,h)=>[[x0,y0,0],[x1,y0,0],[x0,y1,0],[x1,y1,0],[x0,y0,h],[x1,y0,h],[x0,y1,h],[x1,y1,h]];
 function drawBush(c,cx,cy,seed,alpha){
   const base=proj(cx,cy,0),s=base[2];c.globalAlpha=alpha;
   const dark='#2d7a2c',mid='#43a83a',lite='#7fd45a';
@@ -532,29 +548,29 @@ function sceneItems(G,items,time){
   items.sort((a,b)=>a[0]-b[0])}
 function drawArena(c,G,fx,time,VW,VH,dpr){
   ensureTex(G.map);
-  const key=G.map+'|'+VW+'|'+VH+'|'+G.round;
-  if(R.dirty||R.gridKey!==key||R.gv!==fx.gv){R.gridKey=key;R.gv=fx.gv;setupCam(VW,VH);buildFloor(G,VW,VH,dpr)}
-  c.drawImage(R.floor,0,0,VW,VH);
+  R.dpr=dpr;const key=G.map+'|'+VW+'|'+VH+'|'+dpr;
+  if(R.dirty||R.gridKey!==key){R.gridKey=key;setupCam(VW,VH);buildFloor(G,VW,VH,dpr);SPR.clear();R.gv=-1}
+  if(R.gv!==fx.gv){R.gv=fx.gv;buildShadow(G,VW,VH,dpr)}
+  c.drawImage(R.floor,0,0,VW,VH);c.drawImage(R.shad,0,0,VW,VH);
   const T=R.tex;
   /* bidikan dan bayangan tank di lantai */
   for(const t of G.tanks){if(!t.alive)continue;
     const a=proj(t.x+Math.cos(t.a)*.5,t.y+Math.sin(t.a)*.5,.02),b=proj(t.x+Math.cos(t.a)*2.6,t.y+Math.sin(t.a)*2.6,.02);
     if(G.phase==='play'){const g=c.createLinearGradient(a[0],a[1],b[0],b[1]);g.addColorStop(0,HEX[t.i]+'88');g.addColorStop(1,HEX[t.i]+'00');c.strokeStyle=g;c.lineWidth=Math.max(2,a[2]*.07);c.setLineDash([a[2]*.2,a[2]*.16]);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([])}}
   for(const t of G.tanks){const q=proj(t.x+.07,t.y+.1,0),s=q[2];c.fillStyle=t.alive?'rgba(0,0,0,.3)':'rgba(0,0,0,.18)';c.beginPath();c.ellipse(q[0],q[1],s*.5,s*.36,0,0,TAU);c.fill()}
-  /* air */
+  /* air: dasar sudah ada di cache lantai, di sini hanya riak */
+  c.strokeStyle='rgba(255,255,255,.55)';
   for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++)if(G.grid[r*COLS+cc]==='W'){
-    const a=proj(cc+.5,r+.5,0),s=a[2];c.save();c.beginPath();const q=[[cc,r],[cc+1,r],[cc+1,r+1],[cc,r+1]].map(p=>proj(p[0],p[1],0));c.moveTo(q[0][0],q[0][1]);for(let k=1;k<4;k++)c.lineTo(q[k][0],q[k][1]);c.closePath();c.clip();
-    const g=c.createLinearGradient(0,a[1]-s*.5,0,a[1]+s*.5);g.addColorStop(0,'#58c0f0');g.addColorStop(1,'#1c78bc');c.fillStyle=g;c.fillRect(a[0]-s,a[1]-s,s*2,s*2);
-    c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=Math.max(1,s*.03);for(let k=0;k<3;k++){const ph=(time*.5+k*.33+cc*.17+r*.11)%1,yy=a[1]-s*.4+ph*s*.8;c.globalAlpha=Math.sin(ph*PI)*.7;c.beginPath();c.moveTo(a[0]-s*.35+Math.sin(time+k)*s*.05,yy);c.quadraticCurveTo(a[0]-s*.1,yy-s*.05,a[0],yy);c.quadraticCurveTo(a[0]+s*.1,yy+s*.05,a[0]+s*.35,yy);c.stroke()}
-    c.restore();c.globalAlpha=1;c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=2;c.beginPath();c.moveTo(q[0][0],q[0][1]);c.lineTo(q[1][0],q[1][1]);c.stroke()}
+    const a=proj(cc+.5,r+.5,0),s=a[2];c.lineWidth=Math.max(1,s*.03);for(let k=0;k<2;k++){const ph=(time*.5+k*.5+cc*.17+r*.11)%1,yy=a[1]-s*.3+ph*s*.6;c.globalAlpha=Math.sin(ph*PI)*.7;c.beginPath();c.moveTo(a[0]-s*.3,yy);c.quadraticCurveTo(a[0],yy-s*.06,a[0]+s*.3,yy);c.stroke()}}
+  c.globalAlpha=1;
   const items=[];sceneItems(G,items,time);
   for(const[,k,o]of items){
-    if(k===0){const h=o.h,tt=o.stone?T.steelT[o.v]:T.brickT[o.v],ts=o.stone?T.steelS[o.v]:T.brickS[o.v];blockAA(c,o.c,o.r,o.c+1,o.r+1,0,h,tt,ts,o.stone?1.1:1)}
-    else if(k===1){const st=o.ch==='S',v=(hsh(o.c,o.r)*4)|0;blockAA(c,o.c,o.r,o.c+1,o.r+1,0,st?1:.9,st?T.steelT[v]:T.brickT[v],st?T.steelS[v]:T.brickS[v])}
-    else if(k===2){drawBush(c,o.c+.5,o.r+.5,o.c*31+o.r*17,1)}
-    else if(k===3)drawBarrel(c,o.c+.5,o.r+.5,time);
+    if(k===0){const h=o.h;spr(c,'g'+o.c+','+o.r,boxPts(o.c,o.r,o.c+1,o.r+1,h),x=>{const tt=o.stone?T.steelT[o.v]:T.brickT[o.v],ts=o.stone?T.steelS[o.v]:T.brickS[o.v];blockAA(x,o.c,o.r,o.c+1,o.r+1,0,h,tt,ts,o.stone?1.1:1)})}
+    else if(k===1){const st=o.ch==='S',v=(hsh(o.c,o.r)*4)|0,h=st?1:.9;spr(c,'b'+o.c+','+o.r+o.ch,boxPts(o.c,o.r,o.c+1,o.r+1,h),x=>blockAA(x,o.c,o.r,o.c+1,o.r+1,0,h,st?T.steelT[v]:T.brickT[v],st?T.steelS[v]:T.brickS[v]))}
+    else if(k===2){spr(c,'u'+o.c+','+o.r,boxPts(o.c-.3,o.r-.3,o.c+1.3,o.r+1.3,.9),x=>drawBush(x,o.c+.5,o.r+.5,o.c*31+o.r*17,1))}
+    else if(k===3)spr(c,'x'+o.c+','+o.r,boxPts(o.c+.1,o.r+.1,o.c+.9,o.r+.9,.9),x=>drawBarrel(x,o.c+.5,o.r+.5,0));
     else if(k===4)drawMine(c,o,time);
-    else if(k===5)drawSpike(c,o,time);
+    else if(k===5)spr(c,'s'+o.c+','+o.r,boxPts(o.c,o.r,o.c+1,o.r+1,.35),x=>drawSpike(x,o,0));
     else if(k===6)drawPup(c,o,time);
     else if(k===7){drawTank(c,o,time,G.cell(Math.floor(o.x),Math.floor(o.y))==='b'&&o.alive)}
     else{const h=proj(o.x,o.y,.34),tl=proj(o.x-Math.cos(o.a)*.3,o.y-Math.sin(o.a)*.3,.34),s=h[2];
@@ -747,7 +763,7 @@ function runHost(){
   /* ---------- kanvas ---------- */
   const cv=$('#view'),cx=cv.getContext('2d');
   let VW=0,VH=0;
-  function resize(){VW=innerWidth;VH=innerHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=VW*dpr;cv.height=VH*dpr;R.dirty=true}
+  function resize(){VW=innerWidth;VH=innerHeight;dpr=Math.min(1.5,devicePixelRatio||1)*(typeof qual==='undefined'?1:qual);cv.width=VW*dpr;cv.height=VH*dpr;R.dirty=true}
   addEventListener('resize',resize);
   /* ---------- efek ---------- */
   const P=(o)=>{if(fx.parts.length<650)fx.parts.push(o)};
@@ -870,29 +886,38 @@ function runHost(){
   let demo=null;
   function resetDemo(){demo=Tank.create({n:4,mode:'ffa',map:Math.floor(Math.random()*4),rounds:99,bots:[1,1,1,1]});demo.start();demo.cd=.5}
   /* ---------- loop ---------- */
-  let last=performance.now(),hudT=0,eng=0;
+  let last=performance.now(),hudT=0,eng=0,acc=0,fa=0,fn=0,qual=1;
+  function adapt(raw){fa+=raw;fn++;if(fn>=45){const avg=fa/fn;fa=0;fn=0;const cap=Math.min(2,devicePixelRatio||1);let nq=qual;if(avg>.024&&qual>.55)nq=Math.max(.55,qual-.15);else if(avg<.0185&&qual<1)nq=Math.min(1,qual+.1);if(nq!==qual){qual=nq;resize()}}}
   function frame(now){
     requestAnimationFrame(frame);
-    const dt=clamp((now-last)/1000,0,.05);last=now;const time=now/1000;if(!VW)return;
+    const raw=clamp((now-last)/1000,0,.25);last=now;const time=now/1000;if(!VW)return;
+    acc+=raw;const dt=1/60;adapt(raw);
     let scene=G;const live=G&&(screen==='play'||screen==='rend'||screen==='pause'||screen==='result');
+    let steps=0;
     if(!live){if(!demo)resetDemo();scene=demo;
-      if(!paused){demo.step(dt);for(const e of demo.events.splice(0)){if(e.t==='roundEnd'){setTimeout(()=>{if(demo&&demo.phase==='roundEnd'){demo.advance();if(demo.phase==='over'){resetDemo()}}},1800)}const sv=G;G=demo;handle(e,true);G=sv}ambientFx(demo,dt)}}
+      while(acc>=dt&&steps<4&&!paused){acc-=dt;steps++;demo.step(dt);for(const e of demo.events.splice(0)){if(e.t==='roundEnd'){setTimeout(()=>{if(demo&&demo.phase==='roundEnd'){demo.advance();if(demo.phase==='over'){resetDemo()}}},1800)}const sv=G;G=demo;handle(e,true);G=sv}ambientFx(demo,dt)}}
     else if(screen==='play'&&!paused){
-      const now2=performance.now();
-      seats.forEach((s,i)=>{if(s.type==='phone'&&G.tanks[i]&&G.tanks[i].down&&now2-s.seen>600)G.setButton(i,false,s.n)});
-      G.step(dt);for(const e of G.events.splice(0))handle(e);
+      while(acc>=dt&&steps<4){acc-=dt;steps++;
+        const now2=performance.now();
+        seats.forEach((s,i)=>{if(s.type==='phone'&&G.tanks[i]&&G.tanks[i].down&&now2-s.seen>900)G.setButton(i,false,s.n)});
+        G.step(dt);for(const e of G.events.splice(0))handle(e);ambientFx(G,dt);if(screen!=='play')break}
+      if(!G)return;
       if(G.phase==='count'){const c=Math.ceil(G.cd-.4);if(c!==lastCd){lastCd=c;if(c>=1&&c<=3){sfx.beep(0);flashCd(String(c))}}}else lastCd=0;
-      ambientFx(G,dt);hudT-=dt;if(hudT<=0){hudT=.1;updHud()}
-      if(engG&&ac){const mv=G.tanks.filter(t=>t.alive&&t.moved>.5).length;engG.gain.setTargetAtTime(mv?Math.min(.09,.03+mv*.02)*1:0,ac.currentTime,.1)}}
-    else if(screen==='rend'){rendT-=dt;if(rendT<=0&&G&&G.phase==='roundEnd'){const last=G.round>=G.rounds;G.advance();if(!last){go('play');for(const e of G.events.splice(0))handle(e)}else for(const e of G.events.splice(0))handle(e)}}
+      hudT-=raw;if(hudT<=0){hudT=.1;updHud()}
+      if(engG&&ac){const mv=G.tanks.filter(t=>t.alive&&t.moved>.5).length;engG.gain.setTargetAtTime(mv?Math.min(.09,.03+mv*.02):0,ac.currentTime,.1)}}
+    else if(screen==='rend'){acc=0;rendT-=raw;if(rendT<=0&&G&&G.phase==='roundEnd'){const last=G.round>=G.rounds;G.advance();if(!last){go('play');for(const e of G.events.splice(0))handle(e)}else for(const e of G.events.splice(0))handle(e)}}
+    else acc=0;
+    if(steps>=4)acc=0;
     if(engG&&ac&&screen!=='play')engG.gain.setTargetAtTime(0,ac.currentTime,.1);
-    if(!paused)updFx(dt);
-    fx.shake*=.88;let sx=0,sy=0;if(fx.shake>.02&&set.shake){sx=(Math.random()-.5)*fx.shake*12;sy=(Math.random()-.5)*fx.shake*12}
+    if(!paused)updFx(Math.min(raw,.05));
+    fx.shake*=Math.pow(.88,raw*60);let sx=0,sy=0;if(fx.shake>.02&&set.shake){sx=(Math.random()-.5)*fx.shake*12;sy=(Math.random()-.5)*fx.shake*12}
     cx.setTransform(dpr,0,0,dpr,sx*dpr,sy*dpr);
     cx.fillStyle='#000';cx.fillRect(-20,-20,VW+40,VH+40);
     drawArena(cx,scene,fx,time,VW,VH,dpr);drawFx(cx);
-    const vg=cx.createRadialGradient(VW/2,VH*.52,VH*.38,VW/2,VH*.52,Math.hypot(VW,VH)*.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(10,6,20,.45)');cx.fillStyle=vg;cx.fillRect(0,0,VW,VH);
+    if(!vgC||vgC.w!==VW||vgC.h!==VH){const[cv2,x2]=mkc(VW,VH),vg=x2.createRadialGradient(VW/2,VH*.52,VH*.38,VW/2,VH*.52,Math.hypot(VW,VH)*.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(10,6,20,.45)');x2.fillStyle=vg;x2.fillRect(0,0,VW,VH);vgC={cv:cv2,w:VW,h:VH}}
+    cx.drawImage(vgC.cv,0,0,VW,VH);
     if(!live){cx.fillStyle='rgba(10,6,20,.42)';cx.fillRect(0,0,VW,VH)}}
+  let vgC=null;
   window.__tk={start:()=>startMatch(),get G(){return G},screen:()=>screen,seats,setN:n=>{N=n},fx,R:()=>R};
   resize();requestAnimationFrame(frame);
   go('menu');startNet();
@@ -918,6 +943,7 @@ function runPad(){
     try{btn.setPointerCapture(e.pointerId)}catch(_){}
     if(ptrs.has(e.pointerId))return;
     const first=ptrs.size===0;ptrs.add(e.pointerId);n++;buzz(12);btn.classList.add('dn');
+    if(S&&S.scr==='play'&&S.alive!==false&&S.ph==='play'&&S.ammo>0){S.ammo--;if(S.ammo===0)S.rl=0;render()}
     if(first){clearTimeout(holdT);holdT=setTimeout(()=>{if(ptrs.size)btn.classList.add('hold')},170)}
     push(true)}
   function up(e){
